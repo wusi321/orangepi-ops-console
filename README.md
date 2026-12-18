@@ -235,4 +235,3 @@ orangepi-console/
 - Paramiko、pyserial 分别遵循其各自的开源许可证；
 - 板载 YOLOv5s 样例与模型来自 Orange Pi / 昇腾样例环境。
 
-本仓库尚未声明项目本身的 LICENSE。如果准备公开发布，请先添加适合你的 LICENSE；厂商 PDF 手册和本机日志/报告不随本仓库分发。
