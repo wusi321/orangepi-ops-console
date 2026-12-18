@@ -75,6 +75,13 @@ docs/_build/
 .pybuilder/
 target/
 
+
+logs/
+
+data/
+
+node_modules/
+
 # Jupyter Notebook
 .ipynb_checkpoints
 
