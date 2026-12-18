@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Orange Pi AI Pro 8T · 串口与 SSH 运维台</title>
+  <link rel="stylesheet" href="/static/vendor/xterm.css">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 44 44" role="img">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffb35a"/>
+                <stop offset=".55" stop-color="#ff7a2e"/>
+                <stop offset="1" stop-color="#e34d17"/>
+              </linearGradient>
+            </defs>
+            <rect width="44" height="44" rx="13" fill="url(#brandGrad)"/>
+            <path d="M12 31 22 10l10 21h-5.2l-4.8-10.6L17.2 31Z" fill="#16110b" fill-opacity=".92"/>
+            <path d="M18.3 26.4h7.4" stroke="#ffd9b0" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-kicker">ORANGE PI</span>
+          <strong>AI PRO 8T</strong>
+        </div>
+      </div>
+
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item active" type="button" data-tab="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>
+          <span>总览</span>
+          <em>01</em>
+        </button>
+        <button class="nav-item" type="button" data-tab="terminal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5m7 0h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>操作台</span>
+          <em>02</em>
+        </button>
+        <button class="nav-item" type="button" data-tab="peripherals">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9M4 12h16M15 6v4M8 14v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>外设控制</span>
+          <em>03</em>
+        </button>
+        <button class="nav-item" type="button" data-tab="findings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.8 6v5.5c0 4.2 2.8 7.7 7.2 9.5 4.4-1.8 7.2-5.3 7.2-9.5V6zm-3 9 2.2 2.2L15.5 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>诊断结论</span>
+          <em>04</em>
+        </button>
+      </nav>
+
+      <section class="connection-card" id="connectionCard">
+        <div class="conn-tabs" role="tablist" aria-label="连接方式">
+          <button class="conn-tab active" type="button" data-conn-tab="serial" id="serialConnTab">串口连接</button>
+          <button class="conn-tab" type="button" data-conn-tab="ssh" id="sshConnTab">SSH 登录</button>
+        </div>
+        <div class="conn-pane" id="serialConnPane">
+          <div class="conn-head">
+            <span class="sidebar-label">SERIAL LINK</span>
+            <span class="conn-indicator"><i id="connDot" class="dot dot-off"></i><b id="connLabel">未连接</b></span>
+          </div>
+          <div class="conn-summary">
+            <div class="conn-host" id="connHost">等待串口连接</div>
+            <div class="conn-meta" id="connDetail">COM10 · 115200 8N1</div>
+          </div>
+          <form id="connectForm" autocomplete="off">
+            <label class="field">
+              <span>端口</span>
+              <select id="portSelect" aria-label="串口端口"></select>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>波特率</span>
+                <input id="baudInput" value="115200" inputmode="numeric" aria-label="波特率">
+              </label>
+              <label class="field">
+                <span>用户</span>
+                <input id="userInput" value="root" aria-label="用户名">
+              </label>
+            </div>
+            <label class="field">
+              <span>密码</span>
+              <input id="passwordInput" type="password" placeholder="启动时已注入凭据" aria-label="密码">
+            </label>
+            <div class="conn-actions">
+              <button class="primary-btn" id="connectBtn" type="submit">连接</button>
+              <button class="ghost-btn compact" id="disconnectBtn" type="button" disabled>断开</button>
+            </div>
+          </form>
+          <div class="conn-hint" id="savePassHint">凭据仅保存在后台进程内存中</div>
+        </div>
+        <div class="conn-pane" id="sshConnPane" hidden>
+          <div class="conn-head">
+            <span class="sidebar-label">SSH LINK</span>
+            <span class="conn-indicator"><i id="sshDot" class="dot dot-off"></i><b id="sshLabel">未连接</b></span>
+          </div>
+          <div class="conn-summary">
+            <div class="conn-host" id="sshHost">root@192.168.76.200</div>
+            <div class="conn-meta" id="sshDetail">本机 Paramiko SSH 客户端 · 交互终端</div>
+          </div>
+          <form id="sshForm" autocomplete="off">
+            <label class="field">
+              <span>主机 / IP</span>
+              <input id="sshHostInput" value="192.168.76.200" placeholder="192.168.76.200" aria-label="SSH 主机或 IP">
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>端口</span>
+                <input id="sshPortInput" value="22" inputmode="numeric" aria-label="SSH 端口">
+              </label>
+              <label class="field">
+                <span>用户</span>
+                <input id="sshUserInput" value="root" aria-label="SSH 用户名">
+              </label>
+            </div>
+            <label class="field">
+              <span>密码</span>
+              <input id="sshPasswordInput" type="password" placeholder="输入 SSH 密码" aria-label="SSH 密码">
+            </label>
+            <div class="conn-actions">
+              <button class="primary-btn" id="sshConnectBtn" type="submit">SSH 登录</button>
+              <button class="ghost-btn compact" id="sshDisconnectBtn" type="button" disabled>断开</button>
+            </div>
+          </form>
+          <div class="conn-hint" id="sshHint">需管理员模式；登录后打开原生交互终端</div>
+        </div>
+      </section>
+
+      <section class="side-mode" id="modeCard">
+        <div class="mode-head">
+          <span class="sidebar-label">OPERATION MODE</span>
+          <span class="mode-badge mode-readonly" id="modeBadge">READ ONLY</span>
+        </div>
+        <div class="mode-switch" role="group" aria-label="操作模式切换">
+          <button class="mode-btn active" type="button" data-mode="readonly" aria-pressed="true">只读巡检</button>
+          <button class="mode-btn" type="button" data-mode="operator" aria-pressed="false">管理员</button>
+        </div>
+        <p class="mode-desc" id="modeDesc">只允许诊断命令，高风险写操作会在服务端被拦截。</p>
+      </section>
+
+      <div class="sidebar-foot">
+        <span>ASCEND 310B4</span>
+        <span>ARM64</span>
+        <span>v1.0</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span>开发板</span>
+          <span class="crumb-slash">/</span>
+          <strong id="crumbHost">orangepiaipro</strong>
+          <span class="crumb-state" id="crumbState">读取中</span>
+        </div>
+        <div class="top-actions">
+          <div class="snapshot">
+            <span>巡检快照</span>
+            <strong id="snapshotTime">--:--:--</strong>
+          </div>
+          <div class="state-pill state-pending" id="statePill">
+            <i class="dot"></i><span id="statePillText">连接中</span>
+          </div>
+          <div class="state-pill state-offline" id="sshStatePill">
+            <i class="dot"></i><span id="sshStateText">SSH 离线</span>
+          </div>
+          <button class="refresh-btn" id="refreshReport" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>刷新巡检</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="collection-banner" id="collectionBanner" hidden>
+          <div class="spinner"></div>
+          <div class="collection-copy">
+            <strong>正在只读巡检开发板</strong>
+            <span id="collectionLabel">准备中…</span>
+          </div>
+          <div class="collection-progress"><i id="collectionBar"></i></div>
+          <b id="collectionCount">0 / 23</b>
+        </div>
+
+        <div class="error-banner" id="errorBanner" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3.5v.1M10.3 3.8 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="errorText"></span>
+        </div>
+
+        <!-- ============================== OVERVIEW ============================== -->
+        <section class="view active" id="view-overview">
+          <div class="hero-grid">
+            <article class="card hero-card">
+              <div class="hero-glow"></div>
+              <div class="hero-copy">
+                <div class="eyebrow"><span class="eyebrow-line"></span>EDGE AI COMPUTE NODE / 01</div>
+                <h1>Orange Pi <span>AI Pro 8T</span></h1>
+                <p class="hero-sub">Atlas 200I A2 <i></i> Ascend 310B4 <i></i> 16 GB LPDDR</p>
+                <div class="hero-chips" id="heroChips"></div>
+              </div>
+              <div class="hero-art" aria-hidden="true">
+                <svg viewBox="0 0 300 200" role="img">
+                  <defs>
+                    <linearGradient id="chipBody" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#1a2639"/>
+                      <stop offset=".5" stop-color="#0c131f"/>
+                      <stop offset="1" stop-color="#172338"/>
+                    </linearGradient>
+                    <linearGradient id="chipEdge" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#ffb15e"/>
+                      <stop offset=".5" stop-color="#ff7a2e"/>
+                      <stop offset="1" stop-color="#6a2a11"/>
+                    </linearGradient>
+                    <linearGradient id="chipCore" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0" stop-color="#ff8b3d" stop-opacity=".24"/>
+                      <stop offset="1" stop-color="#8a3d17" stop-opacity=".08"/>
+                    </linearGradient>
+                    <filter id="chipGlow" x="-50%" y="-50%" width="200%" height="200%">
+                      <feGaussianBlur stdDeviation="7"/>
+                    </filter>
+                  </defs>
+                  <g class="art-traces" fill="none" stroke="#42618c" stroke-width="1" opacity=".5">
+                    <path d="M18 50h58M18 72h58M18 94h58M18 116h58M18 138h58"/>
+                    <path d="M224 50h58M224 72h58M224 94h58M224 116h58M224 138h58"/>
+                    <path d="M80 42h25M80 62h25M80 82h25M80 102h25M80 122h25M80 142h25"/>
+                    <path d="M195 42h25M195 62h25M195 82h25M195 102h25M195 122h25M195 142h25"/>
+                    <circle cx="18" cy="50" r="2.2"/><circle cx="18" cy="72" r="2.2"/><circle cx="18" cy="94" r="2.2"/>
+                    <circle cx="18" cy="116" r="2.2"/><circle cx="18" cy="138" r="2.2"/>
+                    <circle cx="282" cy="50" r="2.2"/><circle cx="282" cy="72" r="2.2"/><circle cx="282" cy="94" r="2.2"/>
+                    <circle cx="282" cy="116" r="2.2"/><circle cx="282" cy="138" r="2.2"/>
+                  </g>
+                  <g stroke="#ff9a4d" stroke-width="2.6" stroke-linecap="round" opacity=".85">
+                    <path d="M104 30V15M120 30V15M136 30V15M152 30V15M168 30V15M184 30V15"/>
+                    <path d="M104 170v15M120 170v15M136 170v15M152 170v15M168 170v15M184 170v15"/>
+                    <path d="M76 54H61M76 74H61M76 94H61M76 114H61M76 134H61"/>
+                    <path d="M224 54h15M224 74h15M224 94h15M224 114h15M224 134h15"/>
+                  </g>
+                  <rect x="82" y="30" width="136" height="140" rx="24" fill="#ff7a2e" opacity=".26" filter="url(#chipGlow)"/>
+                  <rect x="76" y="30" width="148" height="140" rx="22" fill="url(#chipBody)" stroke="url(#chipEdge)" stroke-width="1.5"/>
+                  <rect x="92" y="46" width="116" height="108" rx="15" fill="url(#chipCore)" stroke="#ff9a4d" stroke-opacity=".32"/>
+                  <text x="150" y="84" text-anchor="middle" fill="#ffd6ad" font-size="8.5" letter-spacing="2" font-family="Segoe UI, sans-serif">ASCEND</text>
+                  <text x="150" y="111" text-anchor="middle" fill="#fff3e4" font-size="23" font-weight="700" letter-spacing="1" font-family="Segoe UI, sans-serif">310B4</text>
+                  <text x="150" y="130" text-anchor="middle" fill="#a38b78" font-size="7" letter-spacing="2.6" font-family="Segoe UI, sans-serif">AI CORE / NPU</text>
+                  <g fill="#ffb15e">
+                    <circle cx="150" cy="149" r="2"/><circle cx="118" cy="149" r="1.4"/><circle cx="182" cy="149" r="1.4"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="hero-meta">
+                <div><span>主机名</span><strong id="hostName">—</strong></div>
+                <div><span>启动时长</span><strong id="hostUptime">—</strong></div>
+                <div><span>开发板时间</span><strong id="hostTime">—</strong></div>
+                <div><span>数据通道</span><strong id="hostSerial">—</strong></div>
+              </div>
+            </article>
+
+            <article class="card summary-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">INSPECTION SUMMARY</div>
+                  <h2>本轮诊断摘要</h2>
+                </div>
+                <span class="readonly-tag">READ ONLY</span>
+              </div>
+              <div class="summary-counts">
+                <div class="count-block critical"><b id="summaryCritical">0</b><span>P0 阻塞</span></div>
+                <div class="count-block warning"><b id="summaryWarnings">0</b><span>P1 警告</span></div>
+                <div class="count-block info"><b id="summaryInfo">0</b><span>其他发现</span></div>
+              </div>
+              <p class="summary-note" id="summaryNote">等待巡检数据</p>
+              <div class="summary-foot">
+                <span class="pulse-mark"></span>
+                <span id="summaryMode">只读巡检 · 不修改系统</span>
+                <span class="summary-duration" id="summaryDuration">—</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="metric-grid">
+            <article class="card metric-card">
+              <div class="metric-top">
+                <span class="metric-icon icon-orange">
+                  <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </span>
+                <span class="metric-label">CPU / CTRLCPU</span>
+              </div>
+              <div class="metric-value"><b id="cpuBig">—</b><span id="cpuSub"></span></div>
+              <div class="cpu-segments" id="cpuCores"></div>
+              <div class="metric-foot" id="loadavgText">—</div>
+            </article>
+
+            <article class="card metric-card">
+              <div class="metric-top">
+                <span class="metric-icon icon-blue">
+                  <svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 10h2m3 0h2m3 0h1M7 14h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                </span>
+                <span class="metric-label">MEMORY</span>
+              </div>
+              <div class="metric-value"><b id="memUsed">—</b><span id="memSub"></span></div>
+              <div class="bar"><i id="memBar" class="bar-blue"></i></div>
+              <div class="metric-foot"><span id="memPercent">—</span><span>可用余量 <b id="memAvailable">—</b></span></div>
+            </article>
+
+            <article class="card metric-card">
+              <div class="metric-top">
+                <span class="metric-icon icon-green">
+                  <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                </span>
+                <span class="metric-label">ROOT FILESYSTEM</span>
+              </div>
+              <div class="metric-value"><b id="diskFree">—</b><span id="diskSub"></span></div>
+              <div class="bar"><i id="diskBar" class="bar-green"></i></div>
+              <div class="metric-foot"><span id="diskPercent">—</span><span>ext4 · /</span></div>
+            </article>
+
+            <article class="card metric-card">
+              <div class="metric-top">
+                <span class="metric-icon icon-red">
+                  <svg viewBox="0 0 24 24"><path d="M12 20a8 8 0 1 0-8-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 12H2m3-4L3.5 6.5M8 5 7 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>
+                </span>
+                <span class="metric-label">NETWORK</span>
+              </div>
+              <div class="metric-value"><b id="netState">—</b><span id="netSub"></span></div>
+              <div class="interface-row" id="netCarrier"></div>
+              <div class="metric-foot"><span id="netFootLeft">无默认路由</span><span id="netFootRight">DNS 不可用</span></div>
+            </article>
+          </div>
+
+          <div class="insight-grid">
+            <article class="card npu-card">
+              <div class="npu-head">
+                <div>
+                  <div class="card-eyebrow">NPU / ASCEND 310B4</div>
+                  <h2><span id="npuName">310B4</span><small id="npuProduct">Atlas 200I A2</small></h2>
+                </div>
+                <div class="npu-badges">
+                  <span class="compute-pill" title="基础算子与小型 CNN 的 FP16 测试通过；FP32 MaxPool 当前不受支持">FP16 OPS PASS</span>
+                  <div class="health-pill health-alarm" id="npuHealth">—</div>
+                </div>
+              </div>
+              <div class="npu-body">
+                <div class="temp-wrap">
+                  <div class="temp-ring" id="npuTempRing">
+                    <div class="temp-core">
+                      <b id="npuTemp">—</b>
+                      <span>°C</span>
+                    </div>
+                  </div>
+                  <div class="temp-caption">芯片温度 <span>正常范围</span></div>
+                </div>
+                <div class="npu-stats">
+                  <div class="stat-card">
+                    <span>显存占用</span>
+                    <b id="npuMemoryUsed">—</b>
+                    <div class="bar slim"><i id="npuMemoryBar" class="bar-orange"></i></div>
+                  </div>
+                  <div class="stat-card">
+                    <span>AICORE</span>
+                    <b id="npuAicore">—</b>
+                    <small>实时利用率</small>
+                  </div>
+                  <div class="stat-card">
+                    <span>POWER</span>
+                    <b id="npuPower">—</b>
+                    <small>功耗采样</small>
+                  </div>
+                  <div class="stat-card">
+                    <span>FAN</span>
+                    <b id="npuFan">—</b>
+                    <small>PWM 模式</small>
+                  </div>
+                </div>
+              </div>
+              <div class="npu-insight">
+                <div class="insight-mark">!</div>
+                <div class="insight-copy">
+                  <strong id="npuInsight">等待巡检结果</strong>
+                  <p id="npuLog"></p>
+                </div>
+                <button class="text-btn" type="button" data-goto="findings">查看证据 <span>→</span></button>
+              </div>
+              <div class="npu-foot">
+                <span>固件 <b id="npuFirmware">—</b></span>
+                <span>ECC <b id="npuEcc">—</b></span>
+                <span>驱动 <b id="npuDriver">—</b></span>
+                <span>CANN <b id="npuCann">—</b></span>
+              </div>
+            </article>
+
+            <article class="card dev-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">DEVELOPMENT STACK</div>
+                  <h2>已有开发环境</h2>
+                </div>
+                <span class="dev-ready" id="devAvailable">—</span>
+              </div>
+              <div class="dev-grid" id="devGrid"></div>
+              <div class="dev-missing" id="devMissing"></div>
+              <div class="dev-foot">
+                <span class="conda-path">conda base · <code>/usr/local/miniconda3</code></span>
+                <span id="devFooter">ATC / msprof 已就绪</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="bottom-grid">
+            <article class="card findings-preview">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">PRIORITY FINDINGS</div>
+                  <h2>需要关注的事项</h2>
+                </div>
+                <button class="text-btn" type="button" data-goto="findings">全部诊断 <span>→</span></button>
+              </div>
+              <div id="findingsPreview" class="finding-list"></div>
+            </article>
+            <article class="card event-preview">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">LIVE ACTIVITY</div>
+                  <h2>串口会话</h2>
+                </div>
+                <span class="event-count" id="eventCount">0 条</span>
+              </div>
+              <div id="eventPreview" class="event-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ============================== TERMINAL ============================== -->
+        <section class="view" id="view-terminal">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span>SERIAL &amp; SSH OPERATIONS</div>
+              <h1>终端操作台</h1>
+              <p>SSH 模式是原生交互终端，可直接运行 vim、top、安装器等交互程序；串口模式保留后台命令队列、WiFi 能力和一键发送。</p>
+            </div>
+            <div class="heading-badges">
+              <span class="mini-chip" id="terminalTargetChip"><i class="dot dot-green"></i> root@orangepiaipro</span>
+              <span class="mini-chip" id="terminalLinkChip">8N1 · 115200</span>
+              <span class="mini-chip mode-chip" id="opModeChip">只读模式</span>
+            </div>
+          </div>
+          <div class="terminal-switch-bar">
+            <div class="transport-switch" role="group" aria-label="终端类型">
+              <button class="transport-btn" type="button" data-terminal-transport="ssh" id="sshTransportBtn">SSH 原生终端</button>
+              <button class="transport-btn active" type="button" data-terminal-transport="serial" id="serialTransportBtn">串口命令</button>
+            </div>
+            <div class="transport-hint" id="transportHint">串口命令模式：命令通过串口 TTY 串行执行。</div>
+          </div>
+          <div class="terminal-grid">
+            <article class="card terminal-card" id="serialTerminalCard">
+              <div class="terminal-head">
+                <div class="window-lights"><i></i><i></i><i></i></div>
+                <span class="terminal-title" id="terminalTitle">root@orangepiaipro — serial console</span>
+                <span class="terminal-mode" id="terminalMode">READ ONLY</span>
+                <button class="terminal-clear" id="clearTerminal" type="button">清空</button>
+              </div>
+              <div class="terminal-tabs" id="terminalTabs" role="tablist" aria-label="终端标签页"></div>
+              <div class="terminal-output" id="terminalOutput" tabindex="0" aria-live="polite"></div>
+              <form class="command-form" id="commandForm">
+                <span class="cmd-prompt">root@orangepiaipro:~#</span>
+                <input id="commandInput" type="text" spellcheck="false" autocomplete="off" placeholder="输入命令，或点击下方快捷命令" aria-label="命令">
+                <button class="primary-btn" id="runBtn" type="submit">执行</button>
+                <button class="interrupt-btn" id="interruptBtn" type="button" disabled title="发送 Ctrl-C 中断当前终端命令">■ 中断</button>
+              </form>
+              <div class="quick-commands" id="quickCommands">
+                <span>快捷命令</span>
+                <button type="button" data-command="uname -a">uname -a</button>
+                <button type="button" data-command="npu-smi info">npu-smi info</button>
+                <button type="button" data-command="free -h">free -h</button>
+                <button type="button" data-command="df -hT">df -hT</button>
+                <button type="button" data-command="ip -br addr">ip -br addr</button>
+                <button type="button" data-command="systemctl --failed --no-pager">failed units</button>
+                <button type="button" data-command="cat /etc/os-release">os-release</button>
+                <button type="button" data-command="lscpu">lscpu</button>
+              </div>
+            </article>
+            <article class="card terminal-card ssh-terminal-card" id="sshTerminalCard" hidden>
+              <div class="terminal-head">
+                <div class="window-lights"><i></i><i></i><i></i></div>
+                <span class="terminal-title" id="sshTerminalTitle">SSH — native terminal</span>
+                <span class="terminal-mode ssh-terminal-mode">INTERACTIVE</span>
+                <button class="terminal-clear" id="sshClearTerminal" type="button">清屏</button>
+              </div>
+              <div class="terminal-tabs" id="sshTerminalTabs" role="tablist" aria-label="SSH 终端标签页"></div>
+              <div class="ssh-terminal-wrap">
+                <div class="ssh-terminal-output" id="sshTerminalHosts"></div>
+                <div class="ssh-terminal-placeholder" id="sshTerminalPlaceholder">SSH 未连接。请在左侧 SSH 登录，或点击 + 新建 SSH 终端。</div>
+              </div>
+              <div class="quick-commands ssh-quick-commands" id="sshQuickCommands">
+                <span>一键发送</span>
+                <button type="button" data-ssh-command="uname -a">uname -a</button>
+                <button type="button" data-ssh-command="npu-smi info">npu-smi info</button>
+                <button type="button" data-ssh-command="free -h">free -h</button>
+                <button type="button" data-ssh-command="df -hT">df -hT</button>
+                <button type="button" data-ssh-command="source /opt/ros/humble/setup.bash">加载 ROS2</button>
+                <button type="button" data-ssh-command="ros2 pkg list | wc -l">ROS2 包数</button>
+                <button type="button" data-ssh-action="ctrl-c" class="ssh-ctrl-c">Ctrl-C</button>
+                <button type="button" data-ssh-command="clear">clear</button>
+              </div>
+            </article>
+            <aside class="terminal-side">
+              <article class="card power-card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-eyebrow">POWER &amp; SESSION</div>
+                    <h2>电源操作</h2>
+                  </div>
+                  <span class="power-lock" id="powerLock">ADMIN ONLY</span>
+                </div>
+                <div class="power-grid">
+                  <button class="power-btn" type="button" data-power="sync" title="执行 sync 刷新文件系统缓存" disabled>
+                    <span class="power-icon">↻</span><span>同步磁盘</span>
+                  </button>
+                  <button class="power-btn danger" type="button" data-power="poweroff" title="sync + systemctl poweroff" disabled>
+                    <span class="power-icon">⏻</span><span>安全关机</span>
+                  </button>
+                  <button class="power-btn" type="button" data-power="reboot" title="sync + systemctl reboot" disabled>
+                    <span class="power-icon">⟳</span><span>重启</span>
+                  </button>
+                  <button class="power-btn" type="button" data-power="cancel" title="执行 shutdown -c 取消已计划的关机" disabled>
+                    <span class="power-icon">×</span><span>取消定时关机</span>
+                  </button>
+                </div>
+                <p class="power-note">关机与重启会断开串口连接，需要人工重新上电或等待重启后再点“连接”。仅管理员模式可用，执行前会再次确认。</p>
+              </article>
+              <article class="card side-event-card">
+                <div class="card-head">
+                  <div>
+                    <div class="card-eyebrow">SESSION EVENTS</div>
+                    <h2>操作记录</h2>
+                  </div>
+                  <span class="event-count" id="sideEventCount">0 条</span>
+                </div>
+                <div class="event-list tall" id="eventList"></div>
+              </article>
+              <article class="card guard-card">
+                <div class="card-eyebrow">MODE POLICY</div>
+                <h2>模式边界</h2>
+                <ul>
+                  <li><b>只读巡检</b>：拦截重启、关机、服务变更、安装/升级、删除、网络改写、NPU 重置与文件重定向</li>
+                  <li><b>管理员</b>：解除串口命令过滤；SSH 原生终端需管理员，切回只读会关闭；关机/重启仍二次确认</li>
+                  <li>串口多标签页共享同一 root TTY；SSH 每个标签拥有独立 PTY，可直接运行全屏交互程序</li>
+                  <li>切回只读会关闭全部 SSH 交互终端；串口命令仍会写入本机日志用于审计</li>
+                </ul>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ============================== PERIPHERALS ============================== -->
+        <section class="view" id="view-peripherals">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span>SERIAL PERIPHERALS</div>
+              <h1>外设控制</h1>
+              <p>WiFi 扫描和连接走串口连接；风扇 PWM 走当前可用链路（优先串口，其次 SSH）。设置类操作需要管理员模式。</p>
+            </div>
+            <div class="heading-badges">
+              <span class="mini-chip" id="peripheralSerialChip">串口离线</span>
+              <span class="mini-chip mode-chip" id="peripheralModeChip">只读模式</span>
+            </div>
+          </div>
+          <div class="peripheral-grid">
+            <article class="card wifi-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">WI-FI / SERIAL</div>
+                  <h2>WiFi 管理</h2>
+                </div>
+                <span class="wifi-current" id="wifiCurrent">等待扫描</span>
+              </div>
+              <div class="wifi-toolbar">
+                <button class="primary-btn compact" id="wifiScanBtn" type="button">扫描 WiFi</button>
+                <span class="wifi-toolbar-note" id="wifiSerialNote">扫描依赖串口连接</span>
+              </div>
+              <div class="wifi-list" id="wifiList">
+                <div class="empty-state">点击“扫描 WiFi”查看附近网络</div>
+              </div>
+              <form class="wifi-connect-form" id="wifiConnectForm" autocomplete="off">
+                <div class="wifi-selected">
+                  <span>已选择</span>
+                  <strong id="wifiSelectedSsid">未选择</strong>
+                </div>
+                <label class="field">
+                  <span>密码</span>
+                  <input id="wifiPasswordInput" type="password" placeholder="开放网络可留空" autocomplete="new-password">
+                </label>
+                <div class="wifi-actions">
+                  <button class="primary-btn compact" id="wifiConnectBtn" type="submit" disabled>连接所选 WiFi</button>
+                  <button class="text-btn" id="wifiRefreshBtn" type="button">刷新当前</button>
+                </div>
+              </form>
+              <pre class="peripheral-result" id="wifiResult">—</pre>
+            </article>
+            <article class="card fan-card">
+              <div class="card-head">
+                <div>
+                  <div class="card-eyebrow">FAN / PWM</div>
+                  <h2>散热风扇</h2>
+                </div>
+                <span class="fan-current" id="fanCurrent">手动 · 60%</span>
+              </div>
+              <div class="fan-status-grid">
+                <div><span>PWM 模式</span><b id="fanModeValue">—</b></div>
+                <div><span>占空比</span><b id="fanDutyValue">—</b></div>
+                <div><span>控制通道</span><b id="fanTransport">—</b></div>
+              </div>
+              <div class="fan-mode-row">
+                <button class="ghost-btn compact" id="fanManualBtn" type="button">手动 PWM</button>
+                <button class="ghost-btn compact" id="fanAutoBtn" type="button">自动调速</button>
+                <button class="text-btn" id="fanRefreshBtn" type="button">刷新状态</button>
+              </div>
+              <div class="fan-duty-row">
+                <input id="fanDutyRange" type="range" min="0" max="100" step="5" value="60">
+                <output id="fanDutyOutput">60%</output>
+                <button class="primary-btn compact" id="fanDutyBtn" type="button">应用占空比</button>
+              </div>
+              <div class="fan-presets">
+                <button type="button" data-fan-duty="40">40%</button>
+                <button type="button" data-fan-duty="60">60%</button>
+                <button type="button" data-fan-duty="80">80%</button>
+              </div>
+              <p class="peripheral-note">当前为手动 60%。底层命令：<code>npu-smi set -t pwm-mode -d 0|1</code>、<code>npu-smi set -t pwm-duty-ratio -d N</code>。</p>
+              <pre class="peripheral-result" id="fanResult">—</pre>
+            </article>
+          </div>
+        </section>
+
+        <!-- ============================== FINDINGS ============================== -->
+        <section class="view" id="view-findings">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span>DIAGNOSTIC REPORT</div>
+              <h1>诊断结论</h1>
+              <p>按优先级排序的现场证据与建议。巡检本身仍为只读；此前已完成 WiFi 连接、APT 索引刷新、NPU 算子/小型 CNN 测试和 YOLOv5s 图像识别；CAMERA0 为 Camera rev1.3 / OV5647，不兼容当前镜像。当前 WiFi「网络不可用」已恢复、系统时间已同步；ROS2 Humble 已安装并验证话题收发，但默认 Conda Python 3.9 与 ROS2 的 Python 3.10 存在解释器冲突，Node.js/npm 仍未安装。</p>
+            </div>
+            <div class="heading-badges">
+              <span class="readonly-tag">INSPECTION ONLY</span>
+            </div>
+          </div>
+          <div class="finding-summary card">
+            <div class="finding-summary-counts">
+              <div><b id="findingCritical">0</b><span>P0</span></div>
+              <div><b id="findingWarnings">0</b><span>P1</span></div>
+              <div><b id="findingInfo">0</b><span>P2 / P3 / INFO</span></div>
+            </div>
+            <div class="finding-summary-copy">
+              <strong id="findingHeadline">等待巡检结果</strong>
+              <p id="findingGenerated">—</p>
+            </div>
+            <button class="text-btn" type="button" id="copySummary">复制摘要</button>
+          </div>
+          <div class="finding-cards" id="findingCards"></div>
+          <div class="next-grid">
+            <article class="card next-card">
+              <div class="card-eyebrow">SUGGESTED NEXT ACTIONS</div>
+              <h2>建议处理顺序</h2>
+              <ol class="next-steps">
+                <li><b>保留网络基线并处理 Netplan 命名</b><span>重启后 WiFi「网络不可用」已恢复，wlan0 为 192.168.76.200/24，默认路由/DNS 正常，时间已由 NTP 校正；eth0 仍无载波。Netplan 把网络配置写在 eth1 上、与实际 eth0 不一致的 P3 问题仍需在备份后核对。</span></li>
+                <li><b>向厂商核对 NPU 告警链</b><span>针对 boardId 0x280B、nputools I²C EEPROM、INA226 与设备固件版本，获取官方确认；不要自行刷写、Reset 或清除 ECC。</span></li>
+                <li><b>清理配置噪声</b><span>在备份后处理不存在的 ascend-toolkit/laster 路径；按需核对 modules-load、systemd-suspend 与 VNC 单元状态。</span></li>
+                <li><b>摄像头与端到端视觉</b><span>YOLOv5s 图像推理已通过（41–42 ms）。接入的 Camera rev1.3 为 OV5647，不在当前 IMX219 / IMX477 驱动范围内；需更换受支持模组或确认 OV5647 适配镜像，之后再补摄像头→YOLO 实时识别。</span></li>
+                <li><b>按需补齐工具</b><span>ROS2 Humble 已装好（系统 Python 3.10），但不要在 Conda 3.9 中直接 `import rclpy`；Node.js/npm 仍未安装。其余 Ninja、MindSpore、ONNX Runtime 等按目标框架评估，避免同时引入多套不兼容运行时。</span></li>
+              </ol>
+            </article>
+            <article class="card healthy-card">
+              <div class="card-eyebrow">CONFIRMED HEALTHY</div>
+              <h2>已确认正常的项</h2>
+              <ul class="healthy-list">
+                <li><i></i>根文件系统 30% 已用，剩余约 39.4 GiB</li>
+                <li><i></i>内存 15.3 GiB，可用约 14.2 GiB，无 OOM 压力</li>
+                <li><i></i>NPU ECC 单比特/双比特错误均为 0</li>
+                <li><i></i>PyTorch 2.1.0 / torch_npu 可导入，npu.is_available()=True</li>
+                <li><i></i>YOLOv5s OM 图像识别：3 个目标，热态约 41–42 ms</li>
+                <li><i></i>驱动版本族包含 CANN 的 R001C15 兼容族</li>
+                <li><i></i>当前散热：测试期间约 57–62°C，风扇手动 PWM 60%（无过热迹象）</li>
+                <li><i></i>串口在重新开机后重新登录成功，root 可操作</li>
+                <li><i></i>WiFi 已恢复、DNS 可达，NTP 已将系统时间校正到主机附近</li>
+              </ul>
+              <div class="healthy-note">ECC 正常；基础算子、小型 CNN 与 YOLOv5s 图像识别已通过，摄像头采集与目标业务模型仍需验证。</div>
+            </article>
+          </div>
+          <article class="card npu-test-card">
+            <div class="card-head">
+              <div>
+                <div class="card-eyebrow">NPU RUNTIME VALIDATION · 2026-12-18</div>
+                <h2>实测：关键算子可执行，FP32 MaxPool 需改 FP16</h2>
+              </div>
+              <span class="test-count-pill">9 项通过 · 1 项兼容性限制</span>
+            </div>
+            <div class="npu-test-grid">
+              <div class="test-column pass">
+                <h4>通过</h4>
+                <ul>
+                  <li>Add、1024×1024 MatMul（FP16）、Conv2d、Linear 前向+反向、Softmax</li>
+                  <li>CrossEntropy、FP16 Add；MatMul 热态约 0.20 ms</li>
+                  <li>小型 CNN FP16 前向，输出 (4, 10)，结果全部有限</li>
+                </ul>
+              </div>
+              <div class="test-column warn">
+                <h4>限制与说明</h4>
+                <ul>
+                  <li>FP32 MaxPool2d：算子库要求 MaxPoolWithArgmaxV1 使用 FP16/NC1HWC0，当前报 unsupported</li>
+                  <li>新算子首次编译约 10–106 s；完整首轮测试 240 s 超时，ResNet18 未完成</li>
+                  <li>Health 仍为 Alarm，ECC 0/0；测试未改变告警链状态</li>
+                </ul>
+              </div>
+            </div>
+            <div class="npu-test-foot">测试时间 17:19–17:30 · 未安装任何包、未改驱动/固件 · 详细日志见 APT与NPU验证记录</div>
+          </article>
+          <article class="card vision-card">
+            <div class="card-head">
+              <div>
+                <div class="card-eyebrow">VISION VALIDATION · 2026-12-18</div>
+                <h2>YOLOv5s 图像识别通过，CAMERA0 / OV5647 不兼容</h2>
+              </div>
+              <span class="vision-count-pill">YOLO 3 DETECTIONS · 41 ms</span>
+            </div>
+            <div class="vision-layout">
+              <div class="vision-copy">
+                <ul class="vision-list">
+                  <li><b>模型</b><span>预装 YOLOv5s OM（COCO 80 类），通过 CANN / ACL <code>InferSession</code> 推理</span></li>
+                  <li><b>输入</b><span>样例图 <code>world_cup.jpg</code>，650×433</span></li>
+                  <li><b>检测</b><span>sports_ball 0.93、person 0.84、person 0.60</span></li>
+                  <li><b>延迟</b><span>模型加载 1.69 s；连续两次推理 42.3 / 41.4 ms</span></li>
+                  <li class="warn"><b>Camera0</b><span>模组丝印 Camera rev1.3（Raspberry Pi Camera Module v1.3 / OV5647）；当前镜像仅有 IMX219 / IMX477 的 sensor 库。两种官方 sample 均无帧；未重启或修改 DTB</span></li>
+                </ul>
+                <p class="vision-note">Camera rev1.3 使用 OV5647，而当前镜像只支持 IMX219 / IMX477，因此本模组不能直接套用官方样例。若必须使用该摄像头，需要更换为受支持模组或确认是否存在 OV5647 适配镜像。板卡已于 18:03 关机并在 21:45 左右重新开机。</p>
+              </div>
+              <div class="vision-image">
+                <img src="/static/yolo-worldcup.jpg" alt="YOLOv5s 在样例图片上的识别结果：两名 person 与一个 sports_ball">
+              </div>
+            </div>
+            <div class="npu-test-foot">测试时间 17:47–17:50 · YOLO 代码与权重均来自板载官方样例 · 摄像头采样使用 `/opt/opi_test/camera/vi_l1_sample`</div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+      <div class="modal-mark" id="modalMark">!</div>
+      <div class="card-eyebrow" id="modalKicker">CONFIRM ACTION</div>
+      <h3 id="modalTitle">确认操作</h3>
+      <p id="modalBody"></p>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="modalCancel" type="button">取消</button>
+        <button class="primary-btn danger" id="modalConfirm" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/static/vendor/xterm.js"></script>
+  <script src="/static/vendor/addon-fit.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

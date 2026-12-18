@@ -1,0 +1,179 @@
+
+===== npu before (rc=0, 683ms) =====
++--------------------------------------------------------------------------------------------------------+
+| npu-smi 23.0.0                                   Version: 23.0.0                                       |
++-------------------------------+-----------------+------------------------------------------------------+
+| NPU     Name                  | Health          | Power(W)     Temp(C)           Hugepages-Usage(page) |
+| Chip    Device                | Bus-Id          | AICore(%)    Memory-Usage(MB)                        |
++===============================+=================+======================================================+
+| 0       310B4                 | Alarm           | 0.0          60                15    / 15            |
+| 0       0                     | NA              | 0            3353 / 15609                            |
++===============================+=================+======================================================+
+
+===== health before (rc=0, 610ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Health                         : Alarm
+
+===== temperature before (rc=0, 608ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Temperature (C)                : 60
+
+===== ecc before (rc=0, 698ms) =====
+	NPU ID                                   : 0
+	Chip Count                               : 1
+
+	Chip ID                                  : 0
+	Single-bit Error Count                   : 0
+	Double-bit Error Count                   : 0
+
+===== common before (rc=0, 670ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Memory Usage Rate(%)           : 21
+	Aicore Usage Rate(%)           : 0
+	Temperature(C)                 : 61
+	Rated Power Dissipation(W)     : 0.0
+
+===== fan before (rc=0, 1114ms) =====
+	pwm-mode                       : manual
+	pwm-duty-ratio(%)              : 60
+
+===== fault count before (rc=0, 197ms) =====
+13
+
+===== upload prepare (rc=0, 197ms) =====
+PREPARED
+
+===== upload decode (rc=0, 288ms) =====
+UPLOAD_OK
+
+===== NPU smoke test (rc=0, 161869ms) =====
+/usr/local/miniconda3/lib/python3.9/site-packages/torch_npu/dynamo/__init__.py:18: UserWarning: Register eager implementation for the 'npu' backend of dynamo, as torch_npu was not compiled with torchair.
+  warnings.warn(
+torch=2.1.0 torch_npu=2.1.0.post2+git64bdab5
+-\|/-\|/-\|PASS tiny_cnn_fp16_forward time_ms=105818.67 shape=(4, 10) finite=True
+output_mean=-0.022728
+RESULT passed=1 failed=0
+
+===== npu after (rc=0, 670ms) =====
++--------------------------------------------------------------------------------------------------------+
+| npu-smi 23.0.0                                   Version: 23.0.0                                       |
++-------------------------------+-----------------+------------------------------------------------------+
+| NPU     Name                  | Health          | Power(W)     Temp(C)           Hugepages-Usage(page) |
+| Chip    Device                | Bus-Id          | AICore(%)    Memory-Usage(MB)                        |
++===============================+=================+======================================================+
+| 0       310B4                 | Alarm           | 0.0          61                15    / 15            |
+| 0       0                     | NA              | 0            3355 / 15609                            |
++===============================+=================+======================================================+
+
+===== health after (rc=0, 609ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Health                         : Alarm
+
+===== temperature after (rc=0, 612ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Temperature (C)                : 62
+
+===== ecc after (rc=0, 701ms) =====
+	NPU ID                                   : 0
+	Chip Count                               : 1
+
+	Chip ID                                  : 0
+	Single-bit Error Count                   : 0
+	Double-bit Error Count                   : 0
+
+===== common after (rc=0, 672ms) =====
+	NPU ID                         : 0
+	Chip Count                     : 1
+
+	Chip ID                        : 0
+	Memory Usage Rate(%)           : 21
+	Aicore Usage Rate(%)           : 0
+	Temperature(C)                 : 62
+	Rated Power Dissipation(W)     : 0.0
+
+===== fault count after (rc=0, 211ms) =====
+14
+
+===== npu log after (rc=0, 624ms) =====
+[EVENT] LPM(-1,null):2026-12-18-17:09:19.957000 [bbox] [FaultMgrReport 289] faultmgr event[0x80e3a203] modId[0x32] assertion[1] occur[1797613759957565] now[1797613759957576] tick[89505262947] ret[0]
+[EVENT] LPM(-1,null):2026-12-18-17:09:20.039000 [storm_suppress] [StormSuppressFull 121] storm[0x40000015] suppress
+[EVENT] LPM(-1,null):2026-12-18-17:14:21.029000 [storm_suppress] [StormPoll 160] storm[0x40000015] recover from suppress
+[ERROR] LPM(-1,null):2026-12-18-17:14:21.030000 [power] [PowerDrvStormHandle 32] Get soc power failed
+[EVENT] LPM(-1,null):2026-12-18-17:14:21.030000 [bbox] [FaultMgrReport 289] faultmgr event[0x80e3a203] modId[0x32] assertion[1] occur[1797614061030123] now[1797614061030133] tick[103957689180] ret[0]
+[EVENT] LPM(-1,null):2026-12-18-17:14:21.112000 [storm_suppress] [StormSuppressFull 121] storm[0x40000015] suppress
+[EVENT] LPM(-1,null):2026-12-18-17:19:22.126000 [storm_suppress] [StormPoll 160] storm[0x40000015] recover from suppress
+[ERROR] LPM(-1,null):2026-12-18-17:19:22.127000 [power] [PowerDrvStormHandle 32] Get soc power failed
+[EVENT] LPM(-1,null):2026-12-18-17:19:22.127000 [bbox] [FaultMgrReport 289] faultmgr event[0x80e3a203] modId[0x32] assertion[1] occur[1797614362127165] now[1797614362127175] tick[118410136703] ret[0]
+[EVENT] LPM(-1,null):2026-12-18-17:19:22.209000 [storm_suppress] [StormSuppressFull 121] storm[0x40000015] suppress
+[EVENT] TSCH(-1,null):2026-12-18-17:19:59.277.457 95 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=10733, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:19:59.277.513 96 (dieid:0,cpuid:0) ringbuffer.c:134 create_ringbuffer: pid=10733, vf_id=0, buffer_len=10, runtime ver=2, offset=0, ringbuffer_addr=0x2082200000.
+[EVENT] TSCH(-1,null):2026-12-18-17:19:59.277.541 97 (dieid:0,cpuid:0) ringbuffer.c:163 create_ringbuffer: last_Id=0, vf_id=0, pid=10733
+[EVENT] TSCH(-1,null):2026-12-18-17:23:43.058.006 98 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=10733, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:23:43.058.059 99 (dieid:0,cpuid:0) ringbuffer.c:187 delete_ringbuffer: i=0, pid=10733
+[EVENT] LPM(-1,null):2026-12-18-17:24:23.225000 [storm_suppress] [StormPoll 160] storm[0x40000015] recover from suppress
+[ERROR] LPM(-1,null):2026-12-18-17:24:23.226000 [power] [PowerDrvStormHandle 32] Get soc power failed
+[EVENT] LPM(-1,null):2026-12-18-17:24:23.226000 [bbox] [FaultMgrReport 289] faultmgr event[0x80e3a203] modId[0x32] assertion[1] occur[1797614663226532] now[1797614663226542] tick[132862593766] ret[0]
+[EVENT] LPM(-1,null):2026-12-18-17:24:23.308000 [storm_suppress] [StormSuppressFull 121] storm[0x40000015] suppress
+[EVENT] TSCH(-1,null):2026-12-18-17:24:54.043.593 100 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=15065, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:24:54.043.645 101 (dieid:0,cpuid:0) ringbuffer.c:134 create_ringbuffer: pid=15065, vf_id=0, buffer_len=10, runtime ver=2, offset=0, ringbuffer_addr=0x2082200000.
+[EVENT] TSCH(-1,null):2026-12-18-17:24:54.043.673 102 (dieid:0,cpuid:0) ringbuffer.c:163 create_ringbuffer: last_Id=1, vf_id=0, pid=15065
+[EVENT] TSCH(-1,null):2026-12-18-17:27:06.233.241 103 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=15065, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:27:06.233.290 104 (dieid:0,cpuid:0) ringbuffer.c:187 delete_ringbuffer: i=1, pid=15065
+[EVENT] TSCH(-1,null):2026-12-18-17:27:06.243.365 105 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=15065, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:27:35.745.551 106 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=17263, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:27:35.745.601 107 (dieid:0,cpuid:0) ringbuffer.c:134 create_ringbuffer: pid=17263, vf_id=0, buffer_len=10, runtime ver=2, offset=64, ringbuffer_addr=0x2082200000.
+[EVENT] TSCH(-1,null):2026-12-18-17:27:35.745.630 108 (dieid:0,cpuid:0) ringbuffer.c:163 create_ringbuffer: last_Id=2, vf_id=0, pid=17263
+[EVENT] LPM(-1,null):2026-12-18-17:29:24.322000 [storm_suppress] [StormPoll 160] storm[0x40000015] recover from suppress
+[ERROR] LPM(-1,null):2026-12-18-17:29:24.323000 [power] [PowerDrvStormHandle 32] Get soc power failed
+[EVENT] LPM(-1,null):2026-12-18-17:29:24.323000 [bbox] [FaultMgrReport 289] faultmgr event[0x80e3a203] modId[0x32] assertion[1] occur[1797614964323331] now[1797614964323342] tick[147315058797] ret[0]
+[EVENT] LPM(-1,null):2026-12-18-17:29:24.405000 [storm_suppress] [StormSuppressFull 121] storm[0x40000015] suppress
+[EVENT] TSCH(-1,null):2026-12-18-17:30:11.284.270 109 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=17263, vf_id=0
+[EVENT] TSCH(-1,null):2026-12-18-17:30:11.284.320 110 (dieid:0,cpuid:0) ringbuffer.c:187 delete_ringbuffer: i=2, pid=17263
+[EVENT] TSCH(-1,null):2026-12-18-17:30:11.300.573 111 (dieid:0,cpuid:0) ringbuffer.c:177 delete_ringbuffer: pid=17263, vf_id=0
+
+===== kernel log after (rc=0, 751ms) =====
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17398> Add release list success. (pid=17398; module_name="DEVMNG"; seq=596; time=2659360; cur=2804620; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17397> Add release list success. (pid=17397; module_name="uda"; seq=603; time=2659752; cur=2804632; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17397> Add release list success. (pid=17397; module_name="DMS"; seq=604; time=2659752; cur=2804632; trig=1; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17397> Add release list success. (pid=17397; module_name="DEVMNG"; seq=602; time=2659752; cur=2804632; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17400> Add release list success. (pid=17400; module_name="uda"; seq=606; time=2659804; cur=2804660; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17400> Add release list success. (pid=17400; module_name="DMS"; seq=607; time=2659804; cur=2804660; trig=1; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17400> Add release list success. (pid=17400; module_name="DEVMNG"; seq=605; time=2659800; cur=2804660; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17399> Add release list success. (pid=17399; module_name="uda"; seq=600; time=2659432; cur=2804664; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17399> Add release list success. (pid=17399; module_name="DMS"; seq=601; time=2659432; cur=2804664; trig=1; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17399> Add release list success. (pid=17399; module_name="DEVMNG"; seq=599; time=2659424; cur=2804664; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17396> Add release list success. (pid=17396; module_name="uda"; seq=594; time=2659340; cur=2804664; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17396> Add release list success. (pid=17396; module_name="DMS"; seq=595; time=2659340; cur=2804664; trig=1; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <LevelNotifyWatc:17396> Add release list success. (pid=17396; module_name="DEVMNG"; seq=593; time=2659340; cur=2804664; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17428> Add release list success. (pid=17428; module_name="uda"; seq=609; time=2659852; cur=2804720; trig=0; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17428> Add release list success. (pid=17428; module_name="DMS"; seq=610; time=2659852; cur=2804720; trig=1; mm=0)
+[Fri Dec 18 17:30:06 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17428> Add release list success. (pid=17428; module_name="DEVMNG"; seq=608; time=2659852; cur=2804720; trig=0; mm=0)
+[Fri Dec 18 17:30:11 2026] [ascend] [trs_drv] [trs_try_flush_id_to_pool 587] <davinci_sub_rec:19033:19033:1> Flush id to pool. (devid=0; tsid=0)
+[Fri Dec 18 17:30:11 2026] [ascend] [event_sched] [topic_sched_del_host_pid 326] <davinci_recycle:19035:19035:0> Del pid mapping table entry. (vfid=0; host_pid=17263; table_id=0; pid=17263)
+[Fri Dec 18 17:30:11 2026] [ascend] [devdrv] [devdrv_manager_process_sign_release 1738] <python3:17263> Destroy master pid ctx when proc exit. (hostpid=17263)
+[Fri Dec 18 17:30:11 2026] [ascend] [devdrv] [devdrv_manager_process_sign_release 1753] <python3:17263> release hostpid(17263), devpid(17263), cp1_pid(17263), cp2_pid(17263), dev_only_pid(0), qs_pid(0), hccp_pid(0), chip_id(0), vfid(0).
+[Fri Dec 18 17:30:11 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17263> Add release list success. (pid=17263; module_name="uda"; seq=635; time=2809504; cur=2809504; trig=0; mm=0)
+[Fri Dec 18 17:30:11 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17263> Add release list success. (pid=17263; module_name="DP_PROC_MNG"; seq=581; time=2653628; cur=2809504; trig=0; mm=0)
+[Fri Dec 18 17:30:11 2026] [ascend] [ascend_dev] [drv_ascend_add_release_list_all 919] <python3:17263> Add release list success. (pid=17263; module_name="XSMEM"; seq=583; time=2653668; cur=2809504; trig=1; mm=0)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_get_boardid_by_reg 120] <msgproc:1395> The value of board_id. (board_id=10251)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_get_config_index_by_name 4092] <msgproc:1395> Board ID matchs. (board_id=10251; config_board_id=-1)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_config_check_valid 884] <msgproc:1395> The valid_flag is invalid. (valid_flag=4294967295; must_be=2323344477)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_config_check_valid 884] <msgproc:1395> The valid_flag is invalid. (valid_flag=4294967295; must_be=2323344477)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_config_get_valid_block 961] <msgproc:1395> The main valid, backup valid. (device_id=0; main_valid=0; bk_valid=0)
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_config_get_valid_block 984] <msgproc:1395> Can not find any valid block, maybe user config is not exist in flash.
+[Fri Dec 18 17:30:13 2026] [ascend] [user_cfg_drv] [devdrv_get_user_config_core 1164] <msgproc:1395> No valid flash block is found, user config may be not existent, get default config.
