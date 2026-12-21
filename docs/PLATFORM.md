@@ -64,8 +64,9 @@ flowchart TB
 - 检测结果：sports_ball 0.93、person 0.84、person 0.60。
 - 推理链使用 CANN/ACL 的 OM 推理接口，不依赖 `torch_npu`。
 - **实时摄像头（2026-12-21）**：更换为第三方 15P IMX219 模组后，在 **CAMERA1** 上识别正常（I²C-2 地址 0x10，CHIP ID `0x0219`）。本地平台链接已打通：`vi_stream` 连续取 CAMERA1 → NV21 → ffmpeg MJPEG → SSH → 网页实时显示（960×540 @ 15 fps）。源码与部署见 `vendor/camera-stream/` 和 `tools/deploy_camera_stream.py`。
+- **画面过暗根因（已修复）**：厂商 `common/sample_comm_isp.c` 的 UTF-8 注释截断，把 `Sample_Comm_Isp_Run()` 里的 `pthread_create` 整段吞进了 `//` 注释，所以 ISP/AE/AWB 线程从未启动。修复并解决多线程共用 `g_DevId` 的竞态后，进程出现 `ISP0_RUN`–`ISP3_RUN`；同一场景平均亮度从 9 升到 167（6 s）/159–168（稳定），不再需要靠提亮后处理。
 - 同一模组在 **CAMERA0** 没有 I²C 应答（旧 Camera rev1.3 / OV5647 也不受当前 sensor 库支持）。这是接口/连接层面的现状，使用时应接 CAMERA1。
-- **摄像头 → YOLOv5s 单帧**已跑通：960×540 画面（旋转 180°、q78）热态推理约 40–42 ms，暗光桌面只检出 `keyboard 0.5186` 一个目标；尚未实现连续视频帧推理。详见 [VERIFICATION.md](VERIFICATION.md)。
+- **摄像头 → YOLOv5s 单帧**已跑通：960×540 画面（旋转 180°、q78）热态推理约 40–42 ms；修复前暗帧只检出 `keyboard 0.5186`，曝光修复后的当前旋转帧在 conf 0.4 下无检出。尚未实现连续视频帧推理。详见 [VERIFICATION.md](VERIFICATION.md)。
 
 ### ROS2 Humble
 
@@ -85,7 +86,7 @@ flowchart TB
 | INA226 / 功耗读数 | 初始化失败，`Get soc power failed` 周期出现，Power 读数 0.0 W |
 | CAMERA1 / IMX219 | 第三方 15P 模组工作正常；I²C-2 0x10，chip ID 0x0219；网页 MJPEG 约 15 fps |
 | CAMERA0 | 当前模块无 I²C 应答；原 Camera rev1.3 / OV5647 也不在当前 sensor 库支持范围 |
-| 摄像头画质 | 当前场景偏暗，YOLO 仅检出 1 个低置信度目标；实时连续帧 YOLO 未实现 |
+| 摄像头画质 | ISP/AE/AWB 已修复启动；画面不再偏暗。实时连续帧 YOLO 未实现 |
 | 有线网络 | eth0 无载波；Netplan 将 eth1 配置写入而实际网卡名为 eth0 |
 | 系统时间 | 重启后曾经由软件时钟恢复；WiFi 与 NTP 正常后与主机误差约 25 秒 |
 | Python 冲突 | Conda 3.9 与 ROS2 Humble 的 Python 3.10 |

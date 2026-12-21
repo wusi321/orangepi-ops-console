@@ -20,6 +20,19 @@ The vendor README and most source files are unchanged. The local changes are:
    - default stream pipe is 2 (CAMERA1), fps 15, output 960x540 MJPEG;
    - signal handlers stop the loop cleanly; the process avoids a hanging
      `StopVi` when the unused CAMERA0 slot has no sensor.
+3. `common/sample_comm_isp.c`
+   - the vendor file had a truncated UTF-8 comment that swallowed the
+     `pthread_create(...)` statement inside `Sample_Comm_Isp_Run`; as built,
+     the ISP/AE/AWB firmware loops were never started, so the sensor stayed on
+     default exposure and produced very dark, grainy images;
+   - restored the thread creation and pass a stable per-device argument (the
+     original code shared one global device id, which races when several VI
+     pipes are started);
+   - the resulting process has `ISP0_RUN` … `ISP3_RUN` threads and CAMERA1
+     auto-exposure converges (same scene mean brightness 9 → 167/159–168).
+4. `main.c`
+   - include `<stdio.h>` and use line-buffered stdout so ISP thread messages
+     are immediately visible in `/tmp/vi_stream.log` during diagnosis.
 
 The code does **not** modify camera drivers, DTB, ISP tuning or firmware. It
 uses the installed `libsns_imx219`/`libsns_imx477` libraries and the CANN

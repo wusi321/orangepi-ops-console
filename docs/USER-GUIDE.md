@@ -190,6 +190,8 @@ python tools\deploy_camera_stream.py
 
 注意：CAMERA0 这块板在这个模组上没有 I2C 应答；请使用 CAMERA1。实时流会占用板卡摄像头与部分 CPU，停止后释放。 
 
+摄像头启动后自动曝光需要几秒收敛；如果画面很暗/噪点很多，先确认 `vi_stream` 是包含 ISP 线程修复的版本（`PROVENANCE.md` 第 3 条），板端 `/tmp/vi_stream.log` 应出现 `ISP0_RUN`–`ISP3_RUN`，而不是只有主线程。此时不是环境光问题，也不需要给画面做提亮后处理。
+
 ## 7. 外设控制：WiFi
 
 ![WiFi 与风扇](../shots/peripherals.png)

@@ -10,6 +10,7 @@
 */
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -83,6 +84,7 @@ hi_s32 main(hi_s32 argc, hi_char *argv[])
     hi_s32 ret;
     hi_u32 index;
     case_info info;
+    setvbuf(stdout, NULL, _IOLBF, 0);
 
     if (!strncmp(argv[1], "-h", 2)) { /* 2:arg num */
         sample_vio_usage(argv[0]);

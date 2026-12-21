@@ -165,13 +165,14 @@ python app.py --port 8765
 - WiFi 扫描/选择/失败路径和密码脱敏
 - 风扇手动 PWM 60% 查询与重设，串口断开时 SSH 回退
 - 实时摄像头：CAMERA1 上第三方 IMX219（I2C 0x10，chip ID 0x0219）正常出帧；网页 MJPEG 960×540 @15 fps；切只读/断开 SSH 会自动停流
-- 摄像头 → YOLOv5s 单帧端到端：热态 40–42 ms/帧；当前暗光桌面上仅检出 keyboard 0.5186
+- 画面过暗根因已修复：厂商 `sample_comm_isp.c` 的坏注释吞掉了 `pthread_create`，ISP/AE/AWB 线程从未启动；修复后 `ISP0_RUN`–`ISP3_RUN` 常驻，同一场景平均亮度 9→167/159–168
+- 摄像头 → YOLOv5s 单帧推理可运行：热态约 57 ms/帧（本次）；曝光修复后的当前旋转帧在 conf 0.4 下 0 检出，修复前暗帧曾检出 keyboard 0.5186；尚未实现连续视频 YOLO
 - 三个 Playwright UI 回归测试通过（`ui_operator_test`、`ui_ssh_peripheral_test`、`ui_camera_test`）
 
 被测环境的真实限制同样记录在仓库里：
 
 - **NPU Health = Alarm**（INA226/功耗采样、I²C EEPROM、UEFI boardId/DTB），根因未确认；计算能用，但不应把 Alarm 当作解决
-- 旧 Camera rev1.3 / OV5647 仍不受镜像支持；当前第三方 IMX219 在 **CAMERA1** 工作，CAMERA0 不识别该模组。实时画面偏暗，连续视频 YOLO 尚未实现
+- 旧 Camera rev1.3 / OV5647 仍不受镜像支持；当前第三方 IMX219 在 **CAMERA1** 工作，CAMERA0 不识别该模组。ISP 自动曝光已修复生效；连续视频 YOLO 尚未实现
 - Conda 3.9 与 ROS2 Humble 的 Python 3.10 存在 `rclpy` 解释器冲突
 - Node.js / npm 未安装
 - FP32 MaxPool2d 不支持；ResNet18 完整前向未完成

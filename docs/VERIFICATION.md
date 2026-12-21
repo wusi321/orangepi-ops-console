@@ -73,9 +73,10 @@
 | 电源同步 | `/api/power {"action":"sync"}` 执行成功 |
 | 电源关机/重启 | 未实际触发；验证了确认要求、取消路径与后端拒绝 |
 | AI 栈 | torch_npu available True；YOLOv5s 图像识别通过；ROS2 topic 测试通过 |
-| 摄像头实时流 | CAMERA1 首次帧约 2.1 s；960×540 MJPEG @ 15 fps（24 s 实测 330 帧，帧大小约 24 KB）；浏览器端 15 fps，帧计数持续增长 |
+| 摄像头实时流 | CAMERA1 首次帧约 2.1 s；960×540 MJPEG @ 15 fps（24 s 实测 330 帧）；浏览器端 15 fps，帧计数持续增长 |
+| 摄像头亮度根因 | 修复坏注释吞掉的 ISP 线程前同一场景平均亮度 9.3；修复后 6 s 为 166.9，稳定在 159–168，亮帧约 32–51 KB |
 | 摄像头安全联动 | 点击停止、切回只读、断开 SSH 均会终止摄像头并清理板端 `vi_stream`/ffmpeg 进程 |
-| 摄像头 → YOLO | 用实时帧（旋转 180°、960×540）端到端推理：40–42 ms/帧，仅 `keyboard 0.5186` 一个检测；降到 0.25 仍只有该类 |
+| 摄像头 → YOLO | 单帧推理可运行：早期暗帧约 40–42 ms/帧并检出 `keyboard 0.5186`；曝光修复后当前亮帧（旋转 180°、960×540）约 57 ms/帧、conf 0.4 下 0 检出；连续视频 YOLO 未实现 |
 
 ## 4. 环境变量/版本冲突
 
@@ -101,7 +102,8 @@ ros-humble-*     -> 273 个包
 - 该模组在 CAMERA0 上无 I²C 应答；**改插 CAMERA1 后成功**：`i2ctransfer -y 2 w2@0x10 0x00 0x00 r2` 返回 `0x02 0x19`（IMX219 CHIP ID）。
 - `vi_l1_sample 1 2 1` 能产生 `vi_pipe2_chn0_w1920_h1080.yuv`；CAMERA0 对应的 pipe0 仍无帧。第一帧曾近乎全黑，确认是镜头朝下；摄像头朝上后画面正常。
 - 本地平台实时流：基于 `vendor/camera-stream`（厂商 MIPICamera 样例修改）编译的 `vi_stream` 经 SSH fd3 输出 MJPEG；浏览器 `<img>` 直接显示，约 15 fps、960×540。无 V4L2 `/dev/video*`，这是该板厂商 HiISP/VI 路径的正常现象。
-- 摄像头 → YOLOv5s 单帧端到端已打通；当前暗光桌面上只检测到 `keyboard 0.5186`。尚未实现连续视频帧 YOLO。
+- **画面过暗不是环境光或摄像头硬件问题**：厂商 `common/sample_comm_isp.c` 的注释行有截断的 UTF-8 字节，令后面的 `s32Ret = pthread_create(...)` 整句落在 `//` 注释里。因此虽然能取到 YUV 帧，但 ISP0–ISP3 的阻塞运行线程从未创建（`/proc/<pid>/task` 只有主线程和 ACL 线程），AE/AWB 不工作，曝光停留在默认值。修复 `Sample_Comm_Isp_Run()` 并给每个 ISP 设备传独立的静态参数后，线程表出现 `ISP0_RUN`、`ISP1_RUN`、`ISP2_RUN`、`ISP3_RUN`；同一场景平均亮度从 9.3 升到 166.9，稳定在 159–168，颜色和噪点也一起正常。
+- 摄像头 → YOLOv5s 单帧端到端推理脚本可运行；曝光修复后的当前亮帧（旋转 180°、960×540）在 conf 0.4 下 0 检出，修复前暗帧曾检出 `keyboard 0.5186`。尚未实现连续视频帧 YOLO。
 - 没有修改 DTB、没有运行 `update_dt.sh`。
 
 ## 5. 测试边界

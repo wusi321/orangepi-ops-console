@@ -27,7 +27,7 @@ extern "C" {
 #define ISP_MAX_DEV_NUM     8
 
 static pthread_t    g_IspPid[ISP_MAX_DEV_NUM] = {0};
-static hi_s32       g_DevId = 0; // 全局变量传参pthread 避免局部变量传参，函数返回后销毁，值不确定
+static hi_isp_dev  g_IspDevId[ISP_MAX_DEV_NUM] = {0};
 static hi_u32       g_au32IspSnsId[ISP_MAX_DEV_NUM] = {0, 1};
 
 static void* Sample_Comm_Isp_Thread(void* param)
@@ -103,7 +103,18 @@ hi_s32 Sample_Comm_Isp_Run(hi_isp_dev* pIspDev)
 {
     hi_s32 s32Ret = 0;
     pthread_attr_t* pstAttr = NULL;
-    g_DevId = *pIspDev; // pthread传参不能局部变�?    s32Ret = pthread_create(&g_IspPid[*pIspDev], pstAttr, Sample_Comm_Isp_Thread, (hi_void*)(&g_DevId));
+    hi_isp_dev IspDev = *pIspDev;
+
+    if (IspDev < 0 || IspDev >= ISP_MAX_DEV_NUM) {
+        SAMPLE_PRT("invalid ISP dev: %d\n", IspDev);
+        return HI_FAILURE;
+    }
+    /* Each ISP has a blocking firmware loop.  Its argument must stay alive
+     * and must be unique per device: the vendor sample shared one global and
+     * could silently pass the last device id to every thread. */
+    g_IspDevId[IspDev] = IspDev;
+    s32Ret = pthread_create(&g_IspPid[IspDev], NULL, Sample_Comm_Isp_Thread,
+                            (hi_void *)(&g_IspDevId[IspDev]));
     if (0 != s32Ret)
     {
         SAMPLE_PRT("create isp running thread failed!, error: %d, %s\r\n", s32Ret, strerror(s32Ret));
