@@ -47,12 +47,17 @@
         <button class="nav-item" type="button" data-tab="peripherals">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9M4 12h16M15 6v4M8 14v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           <span>外设控制</span>
+          <em>04</em>
+        </button>
+        <button class="nav-item" type="button" data-tab="camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.3-2h7.4L17 8h3v11H4zm8 2.7a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm0 2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/></svg>
+          <span>实时摄像头</span>
           <em>03</em>
         </button>
         <button class="nav-item" type="button" data-tab="findings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.8 6v5.5c0 4.2 2.8 7.7 7.2 9.5 4.4-1.8 7.2-5.3 7.2-9.5V6zm-3 9 2.2 2.2L15.5 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>诊断结论</span>
-          <em>04</em>
+          <em>05</em>
         </button>
       </nav>
 
@@ -551,6 +556,79 @@
                   <li><b>管理员</b>：解除串口命令过滤；SSH 原生终端需管理员，切回只读会关闭；关机/重启仍二次确认</li>
                   <li>串口多标签页共享同一 root TTY；SSH 每个标签拥有独立 PTY，可直接运行全屏交互程序</li>
                   <li>切回只读会关闭全部 SSH 交互终端；串口命令仍会写入本机日志用于审计</li>
+                </ul>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ============================== CAMERA ============================== -->
+        <section class="view" id="view-camera">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span>CAMERA1 / IMX219 / LIVE</div>
+              <h1>实时摄像头</h1>
+              <p>CAMERA1 的 IMX219 画面在板端采集、缩放并编码为 MJPEG，通过 SSH 通道送到本页。需要管理员模式，并先在左侧完成 SSH 登录。</p>
+            </div>
+            <div class="heading-badges">
+              <span class="mini-chip" id="cameraSshChip">SSH 离线</span>
+              <span class="mini-chip mode-chip" id="cameraModeChip">只读模式</span>
+            </div>
+          </div>
+          <div class="camera-layout">
+            <article class="card camera-card">
+              <div class="camera-card-head">
+                <div>
+                  <div class="card-eyebrow">LIVE MJPEG FEED</div>
+                  <h2 id="cameraStreamTitle">等待启动</h2>
+                </div>
+                <span class="camera-state-chip" id="cameraStateChip">未启动</span>
+              </div>
+              <div class="camera-viewport" id="cameraViewport">
+                <img id="cameraStreamImg" class="camera-stream-img" alt="CAMERA1 IMX219 实时画面" hidden>
+                <div class="camera-placeholder" id="cameraPlaceholder">
+                  <span class="camera-placeholder-icon" aria-hidden="true">
+                    <svg viewBox="0 0 32 32"><rect x="4" y="8" width="24" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="16.5" r="4.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 8l1.4-2h9.2L22 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                  </span>
+                  <b id="cameraPlaceholderTitle">摄像头尚未启动</b>
+                  <span id="cameraPlaceholderText">切换到管理员并在左侧登录 SSH，然后点击“启动实时画面”。</span>
+                </div>
+              </div>
+              <div class="camera-controls">
+                <button class="primary-btn compact" id="cameraStartBtn" type="button" disabled>启动实时画面</button>
+                <button class="ghost-btn compact" id="cameraStopBtn" type="button" disabled>停止</button>
+                <label class="camera-rotate"><input id="cameraRotateToggle" type="checkbox" checked> 旋转 180°</label>
+                <button class="text-btn" id="cameraSnapshotBtn" type="button" disabled>下载当前帧</button>
+              </div>
+              <div class="camera-meta-row">
+                <span id="cameraStreamMeta">等待启动</span>
+                <span id="cameraFpsBadge">— fps</span>
+              </div>
+              <p class="camera-note">当前实测镜头安装方向倒置，默认旋转 180°。实时流由板端 <code>vi_stream</code> + <code>ffmpeg</code> 生成；停止或切回只读会结束板端采集进程。</p>
+              <pre class="peripheral-result" id="cameraResult">—</pre>
+            </article>
+            <aside class="camera-side">
+              <article class="card camera-info-card">
+                <div class="card-eyebrow">STREAM STATUS</div>
+                <h2>视频流状态</h2>
+                <dl class="camera-stats">
+                  <div><dt>分辨率</dt><dd id="cameraResolution">960 × 540</dd></div>
+                  <div><dt>实时帧率</dt><dd id="cameraSideFps">—</dd></div>
+                  <div><dt>已接收帧</dt><dd id="cameraFrameCount">0</dd></div>
+                  <div><dt>最近一帧</dt><dd id="cameraLastFrame">—</dd></div>
+                </dl>
+                <div class="camera-path">
+                  <span>CAMERA1</span><i>→</i><span>IMX219</span><i>→</i><span>MJPEG</span><i>→</i><span>LOCAL</span>
+                </div>
+              </article>
+              <article class="card camera-info-card">
+                <div class="card-eyebrow">HOW IT WORKS</div>
+                <h2>连接要求</h2>
+                <ul class="camera-requirements">
+                  <li>左侧切到 <b>管理员</b>，并在「SSH 登录」连接板卡。</li>
+                  <li>摄像头必须在 <b>CAMERA1</b>，型号为 IMX219。</li>
+                  <li>画面只在本机页面显示，不经过云端；SSH/只读切换会停止流。</li>
+                  <li>板端路径：<code>/opt/camera-stream/src/build/vi_stream</code></li>
                 </ul>
               </article>
             </aside>

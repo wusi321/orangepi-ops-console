@@ -311,6 +311,24 @@ class SSHManager:
         session.resize(cols, rows)
 
     # ---------------------------------------------------------- exec helpers
+    def open_exec_stream(self, command: str, timeout: float | None = None):
+        """Open a long-lived exec channel on the existing SSH transport.
+
+        Used by the camera stream: the remote command owns the channel until
+        the board-side camera process exits or the channel is closed.
+        """
+        with self._lock:
+            if self._state != "connected" or not self._transport_active_locked():
+                raise RuntimeError("SSH 尚未连接或连接已断开")
+            transport = self._client.get_transport()
+        if transport is None:
+            raise RuntimeError("SSH transport 不可用")
+        channel = transport.open_session(timeout=10)
+        channel.exec_command(command)
+        if timeout is not None:
+            channel.settimeout(timeout)
+        return channel
+
     def run(self, command: str, timeout: float = 30.0) -> dict:
         """Run a non-interactive command on a separate SSH channel."""
         with self._lock:

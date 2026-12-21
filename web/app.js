@@ -35,6 +35,9 @@ const state = {
   wifiConnecting: false,
   fanState: null,
   fanBusy: false,
+  cameraBusy: false,
+  cameraImageAttached: false,
+  cameraRotate: true,
   modalResolver: null,
   portsSignature: '',
   formInitialized: false,
@@ -684,7 +687,7 @@ function updateModeUi(status = state.status) {
   const desc = $('#modeDesc');
   if (desc) {
     desc.textContent = operator
-      ? '管理员模式：串口命令解除过滤，SSH 原生终端与电源操作解锁；切回只读会关闭 SSH。'
+      ? '管理员模式：串口命令解除过滤，SSH 原生终端、实时摄像头与电源操作解锁；切回只读会停止摄像头并关闭 SSH。'
       : '只允许诊断命令；SSH 交互终端已关闭，高风险管理操作会在服务端被拦截。';
   }
   $$('.mode-btn').forEach((button) => {
@@ -860,6 +863,7 @@ function applyStatus(status) {
   updateSshUi(status);
   updateTerminalTransportUi();
   updatePeripheralUi();
+  updateCameraUi(status);
   updateCollection(status);
   updatePorts(status.ports || []);
   if (status.report?.ready) {
@@ -868,6 +872,122 @@ function applyStatus(status) {
       // The report fetch itself decides when views can render.
       fetchReport(currentVersion);
     }
+  }
+}
+
+function detachCameraImage() {
+  const img = $('#cameraStreamImg');
+  if (!img) return;
+  img.removeAttribute('src');
+  img.hidden = true;
+  state.cameraImageAttached = false;
+}
+
+function updateCameraUi(status = state.status) {
+  if (!status) return;
+  const cam = status.camera || { state: 'idle' };
+  const stateName = cam.state || 'idle';
+  const active = stateName === 'starting' || stateName === 'streaming';
+  const operator = isOperatorMode();
+  const sshOn = status.ssh?.state === 'connected';
+  const img = $('#cameraStreamImg');
+  const placeholder = $('#cameraPlaceholder');
+
+  const sshChip = $('#cameraSshChip');
+  if (sshChip) {
+    sshChip.textContent = sshOn ? 'SSH 在线' : 'SSH 离线';
+    sshChip.classList.toggle('online', sshOn);
+  }
+  const modeChip = $('#cameraModeChip');
+  if (modeChip) {
+    modeChip.textContent = operator ? '管理员模式' : '只读模式';
+    modeChip.classList.toggle('admin', operator);
+  }
+  const stateChip = $('#cameraStateChip');
+  if (stateChip) {
+    const labels = { idle: '未启动', starting: '启动中', streaming: 'LIVE', error: '已中断' };
+    stateChip.textContent = labels[stateName] || '未启动';
+    stateChip.className = `camera-state-chip ${stateName}`;
+  }
+  const title = $('#cameraStreamTitle');
+  if (title) {
+    title.textContent = stateName === 'streaming' ? 'CAMERA1 · 实时画面'
+      : stateName === 'starting' ? '正在连接 CAMERA1…'
+        : stateName === 'error' ? '视频流中断' : '等待启动';
+  }
+
+  if (img) {
+    if (active && !state.cameraImageAttached) {
+      img.src = `/api/camera/stream?ts=${Date.now()}`;
+      state.cameraImageAttached = true;
+    } else if (!active && state.cameraImageAttached) {
+      img.removeAttribute('src');
+      state.cameraImageAttached = false;
+    }
+    img.hidden = !active || stateName === 'starting';
+    img.classList.toggle('rotate-180', Boolean(state.cameraRotate));
+  }
+  if (placeholder) {
+    placeholder.hidden = stateName === 'streaming';
+    let phTitle = '摄像头尚未启动';
+    let phText = '切换到管理员并在左侧登录 SSH，然后点击“启动实时画面”。';
+    if (stateName === 'starting') {
+      phTitle = '正在启动摄像头…';
+      phText = '板端正在初始化 CAMERA1 的 IMX219 并等待第一帧。';
+    } else if (stateName === 'error') {
+      phTitle = '视频流已中断';
+      phText = cam.last_error || '请检查 SSH 连接与板端摄像头日志。';
+    } else if (!operator) {
+      phTitle = '需要管理员模式';
+      phText = 'SSH 和实时摄像头只在管理员模式下可用；切回只读会停止视频流。';
+    } else if (!sshOn) {
+      phTitle = 'SSH 未连接';
+      phText = '请先在左侧「SSH 登录」连接板卡，再回来启动摄像头。';
+    } else if (stateName === 'idle') {
+      phTitle = '摄像头尚未启动';
+      phText = 'SSH 已连接，点击“启动实时画面”即可查看 CAMERA1。';
+    }
+    const phTitleEl = $('#cameraPlaceholderTitle');
+    const phTextEl = $('#cameraPlaceholderText');
+    if (phTitleEl) phTitleEl.textContent = phTitle;
+    if (phTextEl) phTextEl.textContent = phText;
+  }
+
+  const busy = Boolean(state.cameraBusy);
+  const startBtn = $('#cameraStartBtn');
+  const stopBtn = $('#cameraStopBtn');
+  const snapBtn = $('#cameraSnapshotBtn');
+  if (startBtn) {
+    startBtn.disabled = busy || !operator || !sshOn || active;
+    startBtn.textContent = busy ? '连接中…' : '启动实时画面';
+  }
+  if (stopBtn) stopBtn.disabled = busy || !active;
+  if (snapBtn) snapBtn.disabled = busy || stateName !== 'streaming' || !cam.frame_count;
+
+  const fps = Number(cam.fps || 0);
+  const resolution = `${cam.width || 960} × ${cam.height || 540}`;
+  const fpsText = stateName === 'streaming' ? `${fps.toFixed(1)} fps` : '—';
+  const meta = $('#cameraStreamMeta');
+  if (meta) meta.textContent = stateName === 'streaming' ? `CAMERA1 · IMX219 · ${fpsText}` : (stateName === 'starting' ? '正在等待第一帧…' : '等待启动');
+  const fpsBadge = $('#cameraFpsBadge');
+  if (fpsBadge) fpsBadge.textContent = stateName === 'streaming' ? fpsText : '— fps';
+  const resolutionEl = $('#cameraResolution');
+  if (resolutionEl) resolutionEl.textContent = resolution;
+  const sideFps = $('#cameraSideFps');
+  if (sideFps) sideFps.textContent = fpsText;
+  const count = $('#cameraFrameCount');
+  if (count) count.textContent = String(cam.frame_count || 0);
+  const last = $('#cameraLastFrame');
+  if (last) {
+    const age = Number(cam.last_frame_age_ms);
+    last.textContent = cam.last_frame_age_ms == null ? '—' : (age < 1000 ? `${age} ms 前` : `${(age / 1000).toFixed(1)} s 前`);
+  }
+  const result = $('#cameraResult');
+  if (result) {
+    if (stateName === 'error') result.textContent = cam.last_error || '视频流已中断';
+    else if (stateName === 'starting') result.textContent = '正在启动 CAMERA1 · IMX219 · MJPEG…';
+    else if (stateName === 'streaming') result.textContent = `LIVE · ${resolution} · ${fpsText} · ${cam.frame_count || 0} 帧`;
+    else result.textContent = '—';
   }
 }
 
@@ -947,11 +1067,14 @@ function setActiveTab(tab) {
   if (tab === 'peripherals') {
     loadPeripheralPage();
   }
+  if (tab === 'camera') {
+    updateCameraUi();
+  }
 }
 
 function handleNavigation() {
   const hash = window.location.hash.replace('#', '');
-  if (['overview', 'terminal', 'peripherals', 'findings'].includes(hash)) setActiveTab(hash);
+  if (['overview', 'terminal', 'camera', 'peripherals', 'findings'].includes(hash)) setActiveTab(hash);
   $$('.nav-item').forEach((button) => {
     button.addEventListener('click', () => setActiveTab(button.dataset.tab));
   });
@@ -961,7 +1084,7 @@ function handleNavigation() {
   });
   window.addEventListener('hashchange', () => {
     const next = window.location.hash.replace('#', '');
-    if (['overview', 'terminal', 'peripherals', 'findings'].includes(next) && next !== state.activeTab) setActiveTab(next);
+    if (['overview', 'terminal', 'camera', 'peripherals', 'findings'].includes(next) && next !== state.activeTab) setActiveTab(next);
   });
 }
 
@@ -1237,7 +1360,7 @@ async function requestMode(mode) {
     const ok = await openConfirm({
       kicker: 'READ ONLY MODE',
       title: '切回只读巡检？',
-      body: '切回只读会立即关闭当前全部 SSH 原生终端，并重新启用串口命令过滤。请确认没有正在执行的交互式安装或长任务。',
+      body: '切回只读会立即停止实时摄像头、关闭当前全部 SSH 原生终端，并重新启用串口命令过滤。请确认没有正在执行的交互式安装或长任务。',
       confirmText: '切回只读',
       danger: true,
     });
@@ -1246,6 +1369,7 @@ async function requestMode(mode) {
   state.modeBusy = true;
   updateModeUi(state.status);
   try {
+    if (mode === 'readonly') detachCameraImage();
     const response = await fetch('/api/mode', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1812,6 +1936,7 @@ function bindSshConnection() {
   if (disconnect) {
     disconnect.addEventListener('click', async () => {
       try {
+        detachCameraImage();
         const response = await fetch('/api/ssh/disconnect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2253,6 +2378,79 @@ async function loadPeripheralPage() {
   }
 }
 
+function bindCameraPage() {
+  const startBtn = $('#cameraStartBtn');
+  const stopBtn = $('#cameraStopBtn');
+  const rotate = $('#cameraRotateToggle');
+  const snapshot = $('#cameraSnapshotBtn');
+  if (rotate) {
+    rotate.checked = state.cameraRotate;
+    rotate.addEventListener('change', () => {
+      state.cameraRotate = rotate.checked;
+      updateCameraUi();
+    });
+  }
+  if (startBtn) {
+    startBtn.addEventListener('click', async () => {
+      if (state.cameraBusy) return;
+      state.cameraBusy = true;
+      updateCameraUi();
+      try {
+        const response = await fetch('/api/camera/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fps: 15 }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+        showToast(data.camera?.state === 'streaming' ? '摄像头实时画面已连接' : '摄像头正在启动…');
+      } catch (error) {
+        showToast(`摄像头启动失败：${error.message}`, 'error');
+      } finally {
+        state.cameraBusy = false;
+        await refreshStatus();
+        updateCameraUi();
+      }
+    });
+  }
+  if (stopBtn) {
+    stopBtn.addEventListener('click', async () => {
+      if (state.cameraBusy) return;
+      state.cameraBusy = true;
+      updateCameraUi();
+      try {
+        const response = await fetch('/api/camera/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || `HTTP ${response.status}`);
+        $('#cameraStreamImg')?.removeAttribute('src');
+        state.cameraImageAttached = false;
+        showToast('摄像头实时流已停止');
+      } catch (error) {
+        showToast(`停止摄像头失败：${error.message}`, 'error');
+      } finally {
+        state.cameraBusy = false;
+        await refreshStatus();
+        updateCameraUi();
+      }
+    });
+  }
+  if (snapshot) {
+    snapshot.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.href = `/api/camera/frame.jpg?ts=${Date.now()}`;
+      link.download = 'orangepi-camera1.jpg';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('当前帧已保存');
+    });
+  }
+}
+
 async function start() {
   handleNavigation();
   bindModal();
@@ -2264,6 +2462,7 @@ async function start() {
   bindModeAndPower();
   bindReportActions();
   bindPeripheralPage();
+  bindCameraPage();
   window.addEventListener('beforeunload', () => {
     if (state.pollTimer) clearInterval(state.pollTimer);
   });

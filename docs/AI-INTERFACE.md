@@ -3,7 +3,7 @@
 本文档说明两层“AI 接口”：
 
 1. **板端 AI 运行接口**：通过 Ascend NPU 运行 PyTorch/torch_npu、CANN/ACL、OM 模型推理和 ROS2。
-2. **AI Agent 控制接口**：电脑上的操作台通过本地 HTTP/SSE API 控制串口、SSH 原生终端、WiFi、风扇、电源和巡检。
+2. **AI Agent 控制接口**：电脑上的操作台通过本地 HTTP/SSE/MJPEG API 控制串口、SSH 原生终端、实时摄像头、WiFi、风扇、电源和巡检。
 
 > 本项目不提供 LLM 推理服务，也没有 OpenAI 兼容的 `/v1/chat/completions` 端点。AI Agent 的接入方式是本地 REST + SSE 控制接口；模型推理在板端由 CANN/torch_npu/OM 执行。
 
@@ -99,7 +99,7 @@ session.free_resource()
 限制：
 
 - 没有业务模型训练/部署链的通用承诺；YOLOv5s 是板载样例的验证结果。
-- 摄像头 `Camera rev1.3`（OV5647）不兼容当前 IMX219/IMX477 sensor 库，不能完成实时相机推理。
+- 摄像头现状（2026-12-21）：**CAMERA1 + 第三方 IMX219** 已识别（I²C-2 0x10，CHIP ID 0x0219），本地网页可实时查看 960×540 @15 fps MJPEG。单帧摄像头→YOLOv5s 端到端可用（暗光桌面只检出 keyboard 0.5186）。原 OV5647 仍未适配，模组在 CAMERA0 也无应答。
 - 首次 NPU 算子编译可能耗时约 10–106 秒，冷启动预期要有足够超时。
 
 ### 1.4 ROS2 Humble
@@ -150,10 +150,10 @@ flowchart LR
 
 ### 2.2 模式与权限
 
-| 模式 | 串口命令 | SSH 原生终端 | WiFi 连接 | 风扇修改 | 电源 |
-| --- | --- | --- | --- | --- | --- |
-| `readonly`（默认） | 只允许诊断命令，写操作被正则护栏拦截 | 关闭/不可登录 | 禁止 | 禁止 | 禁止 |
-| `operator` | 解除过滤，可执行任意单行 root 命令 | 可用（独立 PTY 标签） | 可用 | 可用 | 同步/关机/重启；关机重启需 confirm |
+| 模式 | 串口命令 | SSH 原生终端 | 实时摄像头 | WiFi 连接 | 风扇修改 | 电源 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `readonly`（默认） | 只允许诊断命令，写操作被正则护栏拦截 | 关闭/不可登录 | 停止/不可启动 | 禁止 | 禁止 | 禁止 |
+| `operator` | 解除过滤，可执行任意单行 root 命令 | 可用（独立 PTY 标签） | 可用（需要 SSH 已连接） | 可用 | 可用 | 同步/关机/重启；关机重启需 confirm |
 
 切换管理员：
 
@@ -221,6 +221,17 @@ post("/api/fan/query")
 post("/api/fan/duty", {"duty": 60})
 ```
 
+6. 实时摄像头（需要在管理员模式并已 SSH 连接）：
+
+```python
+post("/api/camera/start", {"fps": 15})   # 板端 CAMERA1 / IMX219
+# 浏览器或客户端读取 GET /api/camera/stream（MJPEG）
+# 或 GET /api/camera/frame.jpg 获取最新一帧
+post("/api/camera/stop")
+```
+
+该能力是实时**图像**接口，不提供自动 YOLO 推理；Agent 可保存 `/api/camera/frame.jpg`，再按板端 YOLO 脚本做分析。切回只读或断开 SSH 会停止摄像头并释放板端进程。
+
 ### 2.4 AI Agent 安全策略
 
 推荐 Agent 遵循以下策略：
@@ -235,7 +246,7 @@ post("/api/fan/duty", {"duty": 60})
 
 ### 2.5 AI Agent 可以调用、但不能假设的能力
 
-- 有：串口/SSH 连接、只读巡检、串口命令、SSH 交互终端、WiFi 扫描/连接、风扇查询/设置、电源动作、模式切换。
+- 有：串口/SSH 连接、只读巡检、串口命令、SSH 交互终端、CAMERA1 实时 MJPEG/快照、WiFi 扫描/连接、风扇查询/设置、电源动作、模式切换。
 - 没有：LLM 推理、OpenAI 兼容 API、ROS2 action/service 的专用封装、YOLO 推理的专用 REST 端点、任意文件上传 API。
 - 要做 YOLO/ROS2 推理，Agent 可在 `operator` 模式下用 SSH/命令执行板端脚本；如需通用推理服务，建议在板端另外部署（例如 FastAPI/HTTP 服务或 ROS2 节点），再把该服务地址记录到自己的 Agent 工具层。
 

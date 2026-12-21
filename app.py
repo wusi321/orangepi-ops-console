@@ -32,6 +32,7 @@ from serial.tools import list_ports
 from diagnostics import Diagnostics
 from dsh_serial import SerialSession
 from ssh_manager import SSHManager
+from camera_stream import CameraStreamManager
 
 BASE = Path(__file__).resolve().parent
 WEB_DIR = BASE / "web"
@@ -146,6 +147,7 @@ class AppState:
             log_dir=LOG_DIR,
         )
         self.ssh_manager = SSHManager(emit=self.session.emit)
+        self.camera_manager = CameraStreamManager(self.ssh_manager, emit=self.session.emit)
         self.connect_lock = threading.Lock()
         self.report_lock = threading.Lock()
         self.state_lock = threading.RLock()
@@ -184,6 +186,7 @@ class AppState:
             "mode": "readonly" if self.read_only else "operator",
             "session": session_info,
             "ssh": self.ssh_manager.status(),
+            "camera": self.camera_manager.status(),
             "collecting": self.collecting,
             "progress": self.progress,
             "report_error": self.report_error,
@@ -234,12 +237,44 @@ class AppState:
     def ssh_connect(self, host: str, port, username: str, password: str) -> dict:
         if self.read_only:
             raise ValueError("请先切换到管理员模式后再使用 SSH 交互终端")
+        self.camera_manager.stop()
         self.ssh_manager.connect(host, port, username, password)
         return self.status()
 
     def ssh_disconnect(self) -> dict:
+        self.camera_manager.stop()
         self.ssh_manager.disconnect("SSH 连接已断开")
         return self.status()
+
+    def camera_start(self, fps=15) -> dict:
+        if self.read_only:
+            return {
+                "ok": False,
+                "error": "请先切换到管理员模式，再启动摄像头实时流",
+                "camera": self.camera_manager.status(),
+            }
+        if not self.ssh_manager.connected():
+            return {
+                "ok": False,
+                "error": "请先在左侧「SSH 登录」中连接板卡，再启动摄像头",
+                "camera": self.camera_manager.status(),
+            }
+        try:
+            camera = self.camera_manager.start(fps=fps)
+            return {"ok": camera.get("state") in ("streaming", "starting"), "camera": camera}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "error": str(exc),
+                "camera": self.camera_manager.status(),
+            }
+
+    def camera_stop(self) -> dict:
+        try:
+            camera = self.camera_manager.stop()
+            return {"ok": True, "camera": camera}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc), "camera": self.camera_manager.status()}
 
     def ssh_open_tab(self, cols=120, rows=32, title=None) -> dict:
         if self.read_only:
@@ -526,6 +561,7 @@ class AppState:
             # A native SSH shell cannot be restricted by the serial command
             # filter.  Leave no interactive root shell behind when locking the
             # console back to read-only.
+            self.camera_manager.stop()
             self.ssh_manager.disconnect("已切回只读模式，SSH 交互终端已关闭")
         self.read_only = mode == "readonly"
         label = "只读巡检" if self.read_only else "管理员终端"
@@ -673,6 +709,48 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             manager.close_session(session_id, "SSE 连接已断开")
 
+    def _camera_frame(self) -> None:
+        frame, _seq, _state = self.app.camera_manager.latest_frame()
+        if not frame:
+            self._json({"error": "摄像头尚未产生画面"}, 404)
+            return
+        self._send(frame, content_type="image/jpeg")
+
+    def _camera_stream(self) -> None:
+        manager = self.app.camera_manager
+        snapshot = manager.status()
+        if not snapshot.get("active"):
+            self._json({"error": "摄像头实时流未启动"}, 503)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.close_connection = True
+        last_seq = 0
+        try:
+            while True:
+                frame, seq, state, _error = manager.wait_frame(last_seq, 5.0)
+                if frame and seq != last_seq:
+                    self.wfile.write(
+                        b"--frame\r\nContent-Type: image/jpeg\r\n"
+                        + f"Content-Length: {len(frame)}\r\n\r\n".encode("ascii")
+                        + frame
+                        + b"\r\n"
+                    )
+                    self.wfile.flush()
+                    last_seq = seq
+                    continue
+                if state not in ("starting", "streaming"):
+                    break
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
+        except Exception as exc:
+            log.warning("camera MJPEG stream failed: %s", exc)
+
     def _read_json(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -703,6 +781,14 @@ class Handler(BaseHTTPRequestHandler):
                 session_id = (query.get("session") or [""])[0]
                 self._ssh_stream(session_id)
                 return
+            elif path == "/api/camera/stream":
+                self._camera_stream()
+                return
+            elif path == "/api/camera/frame.jpg":
+                self._camera_frame()
+                return
+            elif path == "/api/camera/status":
+                self._json(self.app.camera_manager.status())
             elif path == "/api/status":
                 self._json(self.app.status())
             elif path == "/api/report":
@@ -811,6 +897,10 @@ class Handler(BaseHTTPRequestHandler):
                         body.get("rows", 32),
                     )
                 )
+            elif path == "/api/camera/start":
+                self._json(self.app.camera_start(body.get("fps", 15)))
+            elif path == "/api/camera/stop":
+                self._json(self.app.camera_stop())
             elif path == "/api/fan/query":
                 self._json(self.app.fan_query())
             elif path == "/api/fan/mode":
@@ -870,6 +960,10 @@ def main():
     print(f"DASHBOARD_URL=http://{args.host}:{args.port}", flush=True)
 
     def cleanup() -> None:
+        try:
+            app.camera_manager.stop()
+        except Exception:
+            pass
         try:
             app.ssh_manager.disconnect("服务退出")
         except Exception:

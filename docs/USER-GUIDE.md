@@ -9,6 +9,7 @@
 | 浏览器 | Edge / Chrome（需支持 EventSource 和 Canvas/DOM 终端） |
 | 串口 | Orange Pi 的 USB-TTL（验证使用 CH343，COM10，115200 8N1） |
 | SSH | 板端 `sshd` 已运行且允许登录；验证板为 root + 密码登录 |
+| 摄像头 | CAMERA1 接 IMX219（当前验证为第三方 15P 模块）；板端已部署 `vi_stream`（`tools/deploy_camera_stream.py`） |
 | Node.js | **仅 UI 测试/截图开发需要**；程序运行不需要 Node。xterm.js 静态资源已随仓库放在 `web/vendor/` |
 | 外网 | 运行界面不需要；AI 栈/apt/npm 安装需要板卡联网 |
 
@@ -111,6 +112,7 @@ python tools\relogin_serial.py
 | --- | --- |
 | 总览 | 系统、NPU、网络、开发栈、优先发现、实时事件 |
 | 操作台 | 串口命令台 / SSH 原生终端，二者可切换 |
+| 实时摄像头 | CAMERA1 的 IMX219 实时 MJPEG 画面与快照 |
 | 外设控制 | WiFi 管理、散热 PWM |
 | 诊断结论 | 只读巡检的 P0/P1/P2/P3 发现与建议 |
 
@@ -118,7 +120,7 @@ python tools\relogin_serial.py
 
 - 默认 `readonly`：后端用正则护栏拒绝重启/关机、服务变更、安装/升级、删除、网络改写、NPU 改写等串口命令。
 - `operator`：解除串口过滤，并解锁 SSH 原生终端、WiFi 连接、风扇修改和电源操作。
-- 切到管理员需要确认；切回只读会立即关闭全部 SSH 终端和连接。
+- 切到管理员需要确认；切回只读会立即停止实时摄像头并关闭全部 SSH 终端和连接。
 - 这个开关是**本地防误操作闸门**，不是用户鉴权/沙箱。能访问本机页面的进程都可以切换。
 - 模式不会跨进程重启持久化；服务重启后恢复只读。
 
@@ -165,6 +167,28 @@ SSH 细节：
 - SSE 连接断开时服务端会回收对应 SSH session；不要在标签仍在使用时强制断网络。
 - 如果登录失败，先确认板端 SSH 服务、IP、root 权限和网络；状态栏会显示错误。
 - 串口与 SSH 可同时连接；SSH 页面右侧仍显示串口电源卡片，电源动作只走串口。
+
+### 6.1 实时摄像头
+
+打开操作台的「实时摄像头」页：
+
+1. 在左侧切到**管理员**；
+2. 在「SSH 登录」连接板卡（摄像头流复用这条 SSH 连接，不需要另开端口）；
+3. 点击“启动实时画面”；
+4. 页面显示 CAMERA1 / IMX219 的 **960×540 MJPEG，约 15 fps**，可勾选“旋转 180°”（当前安装方向倒置），并点“下载当前帧”；
+5. 点击“停止”、在左侧断开 SSH，或切回只读，都会终止板端 `vi_stream` 和 ffmpeg。
+
+![实时摄像头](../shots/camera-live.png)
+
+板端路径是 `/opt/camera-stream/src/build/vi_stream`。源码修改版在 `vendor/camera-stream/`，基于 `EdgeAndRobotics` 的 `MIPICamera` 样例，新增了 CAMERA1 连续取帧 → NV21 → ffmpeg → MJPEG 路径。首次部署/重建：
+
+```powershell
+$env:BOARD_HOST = "192.168.76.200"
+$env:BOARD_PASS = "<root-password>"
+python tools\deploy_camera_stream.py
+```
+
+注意：CAMERA0 这块板在这个模组上没有 I2C 应答；请使用 CAMERA1。实时流会占用板卡摄像头与部分 CPU，停止后释放。 
 
 ## 7. 外设控制：WiFi
 
@@ -226,6 +250,9 @@ npu-smi set -t pwm-mode -d 1      # 自动
 | 一直等登录提示 | 板端可能停在交互程序里；先用 `tools/abort_terminal.py` 或串口软件发 Ctrl-C |
 | 断开后串口不回显 | 面板断开时会恢复 `stty echo`；强制结束进程后需手动恢复或用救援脚本 |
 | SSH 登录失败 | 检查管理员模式、IP、22 端口、sshd、root 密码；状态 API 返回的错误会显示在提示中 |
+| 启动摄像头提示需要管理员/SSH | 先切管理员，再在左侧 SSH 登录；摄像头流复用 SSH，不单独登录 |
+| 摄像头页显示“视频流已中断” | 看 `GET /api/camera/status` 的 `last_error`；板端查 `/tmp/vi_stream.log` 和 `pgrep -a vi_stream` |
+| 摄像头提示板端程序未部署 | 先在 PC 上运行 `python tools\deploy_camera_stream.py` |
 | WiFi 扫描按钮禁用 | 需要串口连接；SSH 不能用于 WiFi 面板 |
 | WiFi 连接按钮禁用 | 先扫描并选择 SSID，再切换到管理员模式 |
 | 风扇占空比按钮禁用 | 需要管理员模式、已连接串口/SSH，且当前为手动 PWM |

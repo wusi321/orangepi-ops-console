@@ -19,8 +19,8 @@ from ais_bench.infer.interface import InferSession  # noqa: E402
 from det_utils import letterbox, scale_coords, nms  # noqa: E402
 
 CFG = {
-    "conf_thres": 0.4,
-    "iou_thres": 0.5,
+    "conf_thres": float(os.environ.get("YOLO_CONF", "0.4")),
+    "iou_thres": float(os.environ.get("YOLO_IOU", "0.5")),
     "input_shape": [640, 640],
 }
 

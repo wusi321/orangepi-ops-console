@@ -300,7 +300,52 @@ Content-Type: application/json
 - 设置操作会返回设置后的查询结果，并带 `set_output`。
 - 当前验证状态是手动 60%；修改占空比前必须先处于 manual。
 
-## 8. 事件与错误语义
+## 8. 实时摄像头接口
+
+实时摄像头复用已经建立的 **SSH** 连接：板端 `vi_stream` 从 CAMERA1 连续取帧 → ffmpeg 编码 MJPEG → SSH fd 3 → 本服务解析 → 浏览器 MJPEG。要求管理员模式且 SSH 已连接。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/camera/start` | 启动实时流；请求体可选 `{"fps":15}`（1–30） |
+| POST | `/api/camera/stop` | 停止实时流并结束板端进程 |
+| GET | `/api/camera/status` | 当前摄像头流状态 |
+| GET | `/api/camera/stream` | `multipart/x-mixed-replace; boundary=frame` MJPEG 实时流 |
+| GET | `/api/camera/frame.jpg` | 最新一帧 JPEG（用于快照/调试） |
+
+启动响应（`start` 最多等待约 8 秒看首帧）：
+
+```json
+{
+  "ok": true,
+  "camera": {
+    "state": "streaming",
+    "active": true,
+    "streaming": true,
+    "width": 960,
+    "height": 540,
+    "fps": 15.0,
+    "target_fps": 15,
+    "frame_count": 1,
+    "frame_seq": 1,
+    "last_frame_age_ms": 12,
+    "camera": "CAMERA1",
+    "sensor": "IMX219",
+    "last_error": null
+  }
+}
+```
+
+- `state`：`idle` / `starting` / `streaming` / `error`。
+- 只读模式调用 `start` 返回 `{"ok":false,"error":"..."}`；SSH 未连接同样会失败。
+- 板端程序路径 `/opt/camera-stream/src/build/vi_stream` 必须已部署（`tools/deploy_camera_stream.py`）。
+- `stream` 需要摄像头处于 active；否则返回 HTTP 503 JSON。每个连接独立读共享的最新帧。
+- 摄像头实现在内存中只保留最新 JPEG，不落盘；`/api/camera/frame.jpg` 返回的也是最新帧。
+- 停止摄像头、切回只读、调用 `/api/ssh/disconnect`、重新 `/api/ssh/connect` 或退出服务，都会发送板端清理命令并释放 `vi_stream`/ffmpeg 进程。
+- 当前视频 960×540 MJPEG、约 15 fps；浏览器里可直接用 `<img src="/api/camera/stream">` 显示。视频流不经过云，也不需要开放新的入站端口。
+
+`/api/status` 中也包含同样的 `camera` 对象。SSE（`/api/ssh/stream`）用于交互终端，与摄像头 MJPEG 是两条独立通道。
+
+## 9. 事件与错误语义
 
 `GET /api/events?after=N` 返回：
 
@@ -317,7 +362,7 @@ API 失败时：
 - 业务拒绝：多为 HTTP 200 + `{"ok": false, "error": "..."}`
 - 未知路径：404
 
-## 9. 安全与限制
+## 10. 安全与限制
 
 - 服务绑定本机回环地址，没有 TLS/鉴权/CSRF token；请只在受信任的本机使用。
 - `/api/mode` 的 `confirm` 是防误触确认，不是认证。
@@ -325,6 +370,7 @@ API 失败时：
 - SSH 只在 `operator` 模式可建立；切回只读会立即销毁所有 SSH 终端和 shell。
 - SSH 终端是真实 root shell；可执行任意命令和交互式程序。Agent 应默认只读并请求人工确认。
 - 电源/风扇/WiFi 连接会改变硬件/网络状态；关机、重启必须显式确认。
+- 摄像头实时流复用 SSH，只在管理员模式可用；切回只读会停止板端采集进程。视频只经本机 SSH 通道，不监听额外端口。
 - 本 API 不提供 LLM 推理、YOLO 专用推理端点或文件上传接口；这些能力在板端通过 CANN/ACL/ROS2/SSH 使用。
 
 更多 AI Agent 使用建议见 [AI-INTERFACE.md](AI-INTERFACE.md)。

@@ -30,6 +30,7 @@
 | 只读巡检 | 23 条固定读取命令：系统、CPU、内存、磁盘、网络、APT、NPU、软件栈、systemd、开发工具 |
 | 串口命令台 | 多标签、读写隔离、命令历史、快捷命令、Ctrl-C 中断；只读模式带高风险命令护栏 |
 | SSH 原生终端 | 电脑侧 Paramiko 登录，浏览器内 xterm.js 真实 PTY；多标签；直接键盘输入/Ctrl-C/全屏程序 |
+| 实时摄像头 | CAMERA1 的 IMX219 经板端采集 → ffmpeg MJPEG → SSH，在网页中 960×540 @15fps 实时显示；可旋转/下载当前帧 |
 | 模式安全 | 默认只读；管理员需确认；切回只读会关闭 SSH 终端并恢复串口过滤 |
 | WiFi 管理 | 通过串口执行 `nmcli` 扫描/选择/输入密码连接，密码脱敏，串口 shell 关闭 bash history |
 | 风扇 PWM | 当前手动 60%；支持手动/自动、占空比滑块/预设，底层直接执行 `npu-smi set` |
@@ -49,6 +50,12 @@
 | WiFi 扫描/连接、风扇 PWM 实时状态 | P0–P3 证据、下一步建议与 YOLO 验证 |
 
 更多截图：[`shots/`](shots/)（模式确认、中断按钮、NPU 测试、YOLO 原图等）。
+
+### 实时摄像头
+
+![CAMERA1 IMX219 实时画面](shots/camera-live.png)
+
+实时页面需要管理员模式 + 已登录的 SSH 连接。启动后通过 SSH 在板端运行 `vi_stream`（厂商 HiISP/VI 样例改编）和 ffmpeg，浏览器拿到的是 MJPEG 流，不是轮询截图。切换只读、断开 SSH 或点击“停止”都会结束板端进程。
 
 ## 平台概览
 
@@ -128,8 +135,9 @@ python app.py --port 8765
 2. 需要写操作时，在侧栏 `OPERATION MODE` 切换到“管理员”并确认；
 3. 在“操作台”的 `串口命令` 和 `SSH 原生终端` 之间切换；
 4. SSH：填写 IP/端口/用户/密码登录；`＋` 新建独立 PTY 标签；底部“一键发送”发送常用命令；
-5. 外设控制：WiFi 扫描/连接（需要串口），风扇 PWM 查询/设置（手动 60%）；
-6. 需要 AI Agent 接入时，直接使用本地 REST/SSE API。
+5. 实时摄像头：管理员 + SSH 连接后打开“实时摄像头”，点击“启动实时画面”；默认旋转 180°，可下载当前帧；
+6. 外设控制：WiFi 扫描/连接（需要串口），风扇 PWM 查询/设置（手动 60%）；
+7. 需要 AI Agent 接入时，直接使用本地 REST/SSE API。
 
 **注意**：`operator` 是防误操作闸门，不是安全沙箱或用户鉴权。SSH 原生终端是真实的 root shell；切回只读会关闭全部 SSH 会话。
 
@@ -156,12 +164,14 @@ python app.py --port 8765
 - SSH 登录、xterm.js 原生交互、双标签、只读关闭 SSH
 - WiFi 扫描/选择/失败路径和密码脱敏
 - 风扇手动 PWM 60% 查询与重设，串口断开时 SSH 回退
-- 两个 Playwright UI 回归测试通过（`ui_operator_test`、`ui_ssh_peripheral_test`）
+- 实时摄像头：CAMERA1 上第三方 IMX219（I2C 0x10，chip ID 0x0219）正常出帧；网页 MJPEG 960×540 @15 fps；切只读/断开 SSH 会自动停流
+- 摄像头 → YOLOv5s 单帧端到端：热态 40–42 ms/帧；当前暗光桌面上仅检出 keyboard 0.5186
+- 三个 Playwright UI 回归测试通过（`ui_operator_test`、`ui_ssh_peripheral_test`、`ui_camera_test`）
 
 被测环境的真实限制同样记录在仓库里：
 
 - **NPU Health = Alarm**（INA226/功耗采样、I²C EEPROM、UEFI boardId/DTB），根因未确认；计算能用，但不应把 Alarm 当作解决
-- **Camera rev1.3 / OV5647 不兼容**当前 IMX219/IMX477 sensor 库，摄像头→YOLO 未打通
+- 旧 Camera rev1.3 / OV5647 仍不受镜像支持；当前第三方 IMX219 在 **CAMERA1** 工作，CAMERA0 不识别该模组。实时画面偏暗，连续视频 YOLO 尚未实现
 - Conda 3.9 与 ROS2 Humble 的 Python 3.10 存在 `rclpy` 解释器冲突
 - Node.js / npm 未安装
 - FP32 MaxPool2d 不支持；ResNet18 完整前向未完成
@@ -177,12 +187,14 @@ npm install
 $env:BOARD_PASS = "<root-password>"
 node tools\ui_operator_test.mjs
 node tools\ui_ssh_peripheral_test.mjs
+node tools\ui_camera_test.mjs
 node tools\screenshot.mjs
 node tools\shot_operator.mjs
 ```
 
 - `ui_operator_test.mjs`：串口模式、中断、多标签、只读拦截、电源确认/取消；
 - `ui_ssh_peripheral_test.mjs`：SSH 原生终端、双 PTY 标签、只读关 SSH、WiFi 扫描、风扇手动 60%；
+- `ui_camera_test.mjs`：实时摄像头启动、15fps 帧计数、旋转/快照、停止、只读自动停流；
 - `screenshot.mjs` / `shot_operator.mjs`：生成界面截图，结束时切回只读；
 - 测试会操作本机服务（切换模式、SSH、WiFi 扫描/无效 SSID、风扇同值重设），不会实际关机/重启或切换当前 WiFi。
 
@@ -191,6 +203,13 @@ node tools\shot_operator.mjs
 ```powershell
 python tools\abort_terminal.py --port COM10
 python tools\relogin_serial.py
+```
+
+首次部署/重建板端摄像头流程序（需要板卡 SSH 可达）：
+
+```powershell
+$env:BOARD_HOST = "192.168.76.200"
+python tools\deploy_camera_stream.py
 ```
 
 ## 文档
@@ -210,12 +229,14 @@ orangepi-console/
 ├─ app.py                 本地 HTTP 服务与连接/巡检/外设/SSH API
 ├─ dsh_serial.py          串口会话、marker 协议、中断与电源动作
 ├─ ssh_manager.py         Paramiko SSH 连接、PTY、SSE 输出缓冲
+├─ camera_stream.py       CAMERA1 实时流管理、MJPEG 解析与状态
 ├─ diagnostics.py         23 条只读巡检命令及解析
 ├─ start_dashboard.ps1    Windows 启动脚本
 ├─ web/
 │  ├─ index.html / styles.css / app.js
 │  └─ vendor/             xterm.js、FitAddon、许可证
 ├─ tools/                 运维、测试、截图与串口救援脚本
+├─ vendor/camera-stream/  厂商相机样例的 Apache-2.0 修改版与构建说明
 ├─ shots/                 截图与 YOLO 标注图
 └─ docs/                  平台、AI 接口、API、操作与验证文档
 ```
@@ -224,7 +245,8 @@ orangepi-console/
 
 - 服务绑定 `127.0.0.1`，没有 TLS/登录鉴权/CSRF token；请只在受信任本机使用。
 - 凭据不写入磁盘；API 不返回密码；SSH 密码握手后不保留；WiFi 密码在事件/状态中脱敏。
-- SSH 连接和终端只在管理员模式可用；切回只读会销毁全部 SSH 会话。
+- SSH 连接、终端和实时摄像头只在管理员模式可用；切回只读会停止摄像头并销毁全部 SSH 会话。
+- 实时视频通过已有 SSH 通道回传，不需要给板卡或本机开放新的入站端口，也不经过云端。
 - 串口只支持单行命令；交互式安装器请用 SSH 原生终端；卡住可用“■ 中断”。
 - 电源按钮关机/重启会断开串口，需物理重新上电/等待重启后重连。
 - 不要把此工具作为公网远程管理入口。
@@ -232,6 +254,8 @@ orangepi-console/
 ## 致谢与许可
 
 - xterm.js 6.0.0 / FitAddon 0.11.0：MIT，许可证随 [web/vendor/](web/vendor/) 保存；
+- `vendor/camera-stream` 修改自昇腾 EdgeAndRobotics（Apache-2.0，见该目录 LICENSE/NOTICE/PROVENANCE）；
 - Paramiko、pyserial 分别遵循其各自的开源许可证；
 - 板载 YOLOv5s 样例与模型来自 Orange Pi / 昇腾样例环境。
 
+本项目采用 [Apache License 2.0](LICENSE)。

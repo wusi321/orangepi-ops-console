@@ -63,7 +63,9 @@ flowchart TB
 - 输入图像 `world_cup.jpg`，模型加载约 1.69 s；预热后约 41–42 ms/帧。
 - 检测结果：sports_ball 0.93、person 0.84、person 0.60。
 - 推理链使用 CANN/ACL 的 OM 推理接口，不依赖 `torch_npu`。
-- 已接入的摄像头模组丝印为 **Camera rev1.3（OV5647）**，但当前镜像只包含 IMX219 / IMX477 的 sensor 库，所以 CAMERA0 没有帧输出，无法完成“摄像头 → YOLO”端到端实时识别。详见 [VERIFICATION.md](VERIFICATION.md)。
+- **实时摄像头（2026-12-21）**：更换为第三方 15P IMX219 模组后，在 **CAMERA1** 上识别正常（I²C-2 地址 0x10，CHIP ID `0x0219`）。本地平台链接已打通：`vi_stream` 连续取 CAMERA1 → NV21 → ffmpeg MJPEG → SSH → 网页实时显示（960×540 @ 15 fps）。源码与部署见 `vendor/camera-stream/` 和 `tools/deploy_camera_stream.py`。
+- 同一模组在 **CAMERA0** 没有 I²C 应答（旧 Camera rev1.3 / OV5647 也不受当前 sensor 库支持）。这是接口/连接层面的现状，使用时应接 CAMERA1。
+- **摄像头 → YOLOv5s 单帧**已跑通：960×540 画面（旋转 180°、q78）热态推理约 40–42 ms，暗光桌面只检出 `keyboard 0.5186` 一个目标；尚未实现连续视频帧推理。详见 [VERIFICATION.md](VERIFICATION.md)。
 
 ### ROS2 Humble
 
@@ -81,7 +83,9 @@ flowchart TB
 | NPU 身份信息 | Product/Model/Serial 为 NA；nputools I²C EEPROM 返回 -8005 |
 | UEFI DTB | 日志显示 `Can't find dtb by boardId 0x280B in dt.img, use dtb.` |
 | INA226 / 功耗读数 | 初始化失败，`Get soc power failed` 周期出现，Power 读数 0.0 W |
-| CAMERA0 | Camera rev1.3 / OV5647 不在当前 sensor 库范围；IMX219/IMX477 官方样例也无帧 |
+| CAMERA1 / IMX219 | 第三方 15P 模组工作正常；I²C-2 0x10，chip ID 0x0219；网页 MJPEG 约 15 fps |
+| CAMERA0 | 当前模块无 I²C 应答；原 Camera rev1.3 / OV5647 也不在当前 sensor 库支持范围 |
+| 摄像头画质 | 当前场景偏暗，YOLO 仅检出 1 个低置信度目标；实时连续帧 YOLO 未实现 |
 | 有线网络 | eth0 无载波；Netplan 将 eth1 配置写入而实际网卡名为 eth0 |
 | 系统时间 | 重启后曾经由软件时钟恢复；WiFi 与 NTP 正常后与主机误差约 25 秒 |
 | Python 冲突 | Conda 3.9 与 ROS2 Humble 的 Python 3.10 |
@@ -90,6 +94,6 @@ flowchart TB
 ## 5. 关联文档
 
 - [AI 接口与自动化](AI-INTERFACE.md)：NPU/ROS2/OM 接口、AI Agent 控制接口和安全策略。
-- [HTTP API 参考](API.md)：串口、SSH、WiFi、风扇、电源的完整端点。
+- [HTTP API 参考](API.md)：串口、SSH、实时摄像头、WiFi、风扇、电源的完整端点。
 - [启动与操作指南](USER-GUIDE.md)：安装、启动、连接、终端、外设与排障。
 - [验证记录](VERIFICATION.md)：测试项、证据与已知限制。

@@ -30,7 +30,8 @@
 | FP32 MaxPool2d | **不支持**：`MaxPoolWithArgmaxV1` 需要 FP16/NC1HWC0 |
 | ResNet18 完整前向 | 未在 240 秒内完成（首次算子编译慢） |
 | YOLOv5s OM | 加载 1.69 s，热态 41–42 ms/帧；sports_ball 0.93、person 0.84、person 0.60 |
-| 摄像头 CAMERA0 | Camera rev1.3（OV5647）与该镜像的 IMX219/IMX477 sensor 库不兼容，无帧 |
+| 摄像头 CAMERA1 | 第三方 IMX219（15P）识别成功：I²C-2 0x10，CHIP ID 0x0219；实时 MJPEG 960×540 @ 15 fps |
+| 摄像头 CAMERA0 | 同模组在 CAMERA0 无 I²C 应答；原 OV5647 也不受当前 sensor 库支持 |
 | ROS2 | Humble，273 个包，colcon/rosdep/rviz2 存在；topic pub/echo 收到 `hello_from_check` |
 | Node.js / npm | 未安装 |
 
@@ -44,10 +45,11 @@
 
 ## 3. 控制台功能测试
 
-两个自动化 UI 测试脚本：
+三个自动化 UI 测试脚本：
 
 - [tools/ui_operator_test.mjs](../tools/ui_operator_test.mjs)：管理员模式、串口多标签、中断、只读拦截、电源按钮取消路径。
 - [tools/ui_ssh_peripheral_test.mjs](../tools/ui_ssh_peripheral_test.mjs)：SSH 原生终端、独立 PTY、双标签、只读关闭 SSH、WiFi 扫描、风扇。
+- [tools/ui_camera_test.mjs](../tools/ui_camera_test.mjs)：实时摄像头启动、15fps 帧计数、旋转/快照、停止、只读自动停流。
 
 | 功能 | 验证 |
 | --- | --- |
@@ -71,6 +73,9 @@
 | 电源同步 | `/api/power {"action":"sync"}` 执行成功 |
 | 电源关机/重启 | 未实际触发；验证了确认要求、取消路径与后端拒绝 |
 | AI 栈 | torch_npu available True；YOLOv5s 图像识别通过；ROS2 topic 测试通过 |
+| 摄像头实时流 | CAMERA1 首次帧约 2.1 s；960×540 MJPEG @ 15 fps（24 s 实测 330 帧，帧大小约 24 KB）；浏览器端 15 fps，帧计数持续增长 |
+| 摄像头安全联动 | 点击停止、切回只读、断开 SSH 均会终止摄像头并清理板端 `vi_stream`/ffmpeg 进程 |
+| 摄像头 → YOLO | 用实时帧（旋转 180°、960×540）端到端推理：40–42 ms/帧，仅 `keyboard 0.5186` 一个检测；降到 0.25 仍只有该类 |
 
 ## 4. 环境变量/版本冲突
 
@@ -92,16 +97,19 @@ ros-humble-*     -> 273 个包
 
 ### 4.2 摄像头
 
-- 实际接入模组：Camera rev1.3 → Raspberry Pi Camera Module v1.3（OV5647）。
-- 当前镜像只带 IMX219 / IMX477 sensor 库；`vi_l1_sample` 对这两种类型都无帧。
-- 因此 YOLOv5s 只完成了图片推理，没有完成摄像头→YOLO 端到端识别。
+- 原模组 Camera rev1.3（OV5647）不受支持；后来换成第三方 15P IMX219（Jetson Nano/树莓派通用版）。
+- 该模组在 CAMERA0 上无 I²C 应答；**改插 CAMERA1 后成功**：`i2ctransfer -y 2 w2@0x10 0x00 0x00 r2` 返回 `0x02 0x19`（IMX219 CHIP ID）。
+- `vi_l1_sample 1 2 1` 能产生 `vi_pipe2_chn0_w1920_h1080.yuv`；CAMERA0 对应的 pipe0 仍无帧。第一帧曾近乎全黑，确认是镜头朝下；摄像头朝上后画面正常。
+- 本地平台实时流：基于 `vendor/camera-stream`（厂商 MIPICamera 样例修改）编译的 `vi_stream` 经 SSH fd3 输出 MJPEG；浏览器 `<img>` 直接显示，约 15 fps、960×540。无 V4L2 `/dev/video*`，这是该板厂商 HiISP/VI 路径的正常现象。
+- 摄像头 → YOLOv5s 单帧端到端已打通；当前暗光桌面上只检测到 `keyboard 0.5186`。尚未实现连续视频帧 YOLO。
 - 没有修改 DTB、没有运行 `update_dt.sh`。
 
 ## 5. 测试边界
 
 - 没有验证 ROS2 导航/建图/业务模型。
 - 没有验证 NPU 业务模型或 ResNet18 完整前向。
-- 没有完成 OV5647 驱动适配。
+- 没有完成 OV5647 驱动适配；第三方 IMX219 在 CAMERA0 也不识别，CAMERA1 可实时出帧。
+- 实时摄像头只支持单路 CAMERA1 MJPEG，15 fps；未实现连续视频 YOLO 或多路同时采集。
 - 没有实际切换 WiFi 网络；失败路径和密码脱敏已测。
 - 没有实际触发 UI 关机/重启；之前的 18:03 关机通过直接串口执行并已成功验证。
 - Node.js/npm 未安装。
